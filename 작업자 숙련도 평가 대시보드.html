@@ -2316,17 +2316,12 @@ async function authSignup(){
   const team = (document.getElementById('suTeam').value||'').trim();
   const email = (document.getElementById('suEmail').value||'').trim();
   const pw = document.getElementById('suPassword').value||'';
-  const code = (document.getElementById('suCode').value||'').trim();
   const errEl = document.getElementById('suError');
   const showErr = msg=>{ errEl.textContent=msg; errEl.style.display='block'; };
   if(!name||!team||!email||!pw){ showErr('모든 항목을 입력하세요.'); return; }
   if(pw.length<6){ showErr('비밀번호는 6자 이상이어야 합니다.'); return; }
   const accounts = _getAccounts();
   const isFirst = accounts.length===0;
-  if(!isFirst){
-    const inviteCode = localStorage.getItem('eval_invite_code')||'EVAL2026';
-    if(code!==inviteCode){ showErr('초대코드가 올바르지 않습니다.'); return; }
-  }
   if(accounts.find(a=>a.email===email)){ showErr('이미 등록된 이메일입니다.'); return; }
   const pwHash = await _hashPw(pw);
   accounts.push({id:Date.now().toString(), name, team, email, pwHash, role:isFirst?'admin':'user', status:isFirst?'approved':'pending', createdAt:new Date().toISOString()});
@@ -2809,8 +2804,6 @@ function closePanel(){
         <input id="suEmail" type="email" class="auth-input" placeholder="이메일 주소">
         <label class="auth-label">비밀번호 (6자 이상)</label>
         <input id="suPassword" type="password" class="auth-input" placeholder="비밀번호">
-        <label class="auth-label">초대코드 <span style="font-weight:400;color:#999">(첫 가입 시 불필요)</span></label>
-        <input id="suCode" type="password" class="auth-input" placeholder="초대코드 입력">
         <div id="suError" class="auth-err"></div>
         <button class="auth-btn-main" onclick="authSignup()">가입</button>
         <div class="auth-link" onclick="authShowLogin()">← 로그인으로 돌아가기</div>
