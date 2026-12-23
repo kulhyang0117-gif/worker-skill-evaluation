@@ -2327,6 +2327,13 @@ async function authSignup(){
   accounts.push({id:Date.now().toString(), name, team, email, pwHash, role:isFirst?'admin':'user', status:isFirst?'approved':'pending', createdAt:new Date().toISOString()});
   _saveAccounts(accounts);
   alert(isFirst ? '관리자 계정이 생성되었습니다.' : '가입 신청이 완료되었습니다.\n관리자 승인 후 로그인 가능합니다.');
+  if(!isFirst){
+    fetch('/api/notify-signup',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name, team})
+    }).catch(e=>console.warn('알림 메일 발송 실패:',e));
+  }
   _updateUsersBadge();
   authShowLogin();
 }
