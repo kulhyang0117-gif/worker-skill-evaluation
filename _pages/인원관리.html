@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+const _isEmbed = new URLSearchParams(location.search).get('embed')==='1';
+if(window.self===window.top && !_isEmbed){window.location.replace('../작업자 숙련도 평가 대시보드.html');}
+document.addEventListener('DOMContentLoaded',function(){
+  if(_isEmbed){
+    document.body.classList.add('embed');
+    const h=document.querySelector('.header'); if(h)h.style.display='none';
+    const nt=document.querySelector('.nav-tabs'); if(nt)nt.style.display='none';
+  }
+});
+window.addEventListener('message',function(e){
+  if(!e.data) return;
+  if(e.data.type==='switchTab' && typeof e.data.idx==='number'){
+    showTab(e.data.idx);
+  }
+  if(e.data.type==='pasteImage' && e.data.dataUrl){
+    // 사진 모달이 열려 있을 때만 처리
+    if(document.getElementById('photoModal') && document.getElementById('photoModal').classList.contains('open')){
+      const preview=document.getElementById('photoPreview');
+      // 압축 적용
+      const img=new Image();
+      img.onload=function(){
+        const canvas=document.createElement('canvas');
+        canvas.width=PHOTO_W; canvas.height=PHOTO_H;
+        const ctx=canvas.getContext('2d');
+        const srcRatio=img.width/img.height;
+        const dstRatio=PHOTO_W/PHOTO_H;
+        let sx=0,sy=0,sw=img.width,sh=img.height;
+        if(srcRatio>dstRatio){ sw=img.height*dstRatio; sx=(img.width-sw)/2; }
+        else { sh=img.width/dstRatio; sy=(img.height-sh)/2; }
+        ctx.drawImage(img,sx,sy,sw,sh,0,0,PHOTO_W,PHOTO_H);
+        const dataUrl=canvas.toDataURL('image/jpeg',0.75);
+        preview.src=dataUrl;
+        preview.style.display='block';
+        document.getElementById('photoEmpty').style.display='none';
+      };
+      img.src=e.data.dataUrl;
+    }
+  }
+});
+</script>
+<title>인원관리 · 조립팀</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Malgun Gothic','맑은 고딕',Arial,sans-serif;background:#F0F2F5;color:#222;font-size:13px}
+.header{background:#1565C0;color:#fff;padding:0 20px;height:52px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.header h1{font-size:16px;font-weight:700}
+.hbtn{font-size:12px;cursor:pointer;padding:5px 12px;border:1px solid rgba(255,255,255,.4);border-radius:6px;background:transparent;color:#fff}
+.hbtn:hover{background:rgba(255,255,255,.15)}
+.nav-tabs{background:#fff;display:flex;border-bottom:2px solid #E0E0E0;position:sticky;top:52px;z-index:99;box-shadow:0 2px 4px rgba(0,0,0,.08);overflow-x:auto}
+.nav-tab{flex-shrink:0;padding:11px 14px;font-size:12px;font-weight:600;color:#888;cursor:pointer;border-bottom:3px solid transparent;transition:.2s;user-select:none;white-space:nowrap}
+.nav-tab.active{color:#1565C0;border-bottom-color:#1565C0}
+.nav-tab:hover:not(.active){background:#EFF3FB;color:#1565C0}
+.view{display:none;padding:14px;width:100%}
+#tab2{max-width:100%;padding:10px 6px}
+.view.active{display:block}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border:none;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;transition:.15s}
+.btn-blue{background:#1565C0;color:#fff} .btn-blue:hover{background:#0D47A1}
+.btn-green{background:#2E7D32;color:#fff} .btn-green:hover{background:#1B5E20}
+.btn-red{background:#C62828;color:#fff} .btn-red:hover{background:#B71C1C}
+.btn-gray{background:#78909C;color:#fff} .btn-gray:hover{background:#546E7A}
+.btn-orange{background:#E65100;color:#fff} .btn-orange:hover{background:#BF360C}
+.btn-sm{padding:4px 10px;font-size:11px}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+
+/* Tables */
+.tbl-wrap{overflow-x:auto;overflow-y:clip;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.1)}
+.tbl-wrap thead th{position:sticky;top:92px;z-index:20}
+body.embed .tbl-wrap thead th{top:0}
+body.embed .att-tbl th{top:0}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:12px}
+th{background:#1565C0;color:#fff;padding:8px 9px;text-align:center;font-weight:600;white-space:nowrap;border:1px solid #0D47A1}
+td{padding:6px 8px;border:1px solid #E8E8E8;text-align:center;white-space:nowrap}
+tr:nth-child(4n+1) td,tr:nth-child(4n+2) td{background:#FAFAFA}
+tr.retired-row td{background:#FFF3F3!important;color:#999}
+.line-badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:700;color:#fff}
+.la{background:#1565C0} .lb{background:#2E7D32} .ld{background:#6A1B9A}
+.ls{background:#E65100} .lk{background:#C62828}
+
+/* Line cards */
+.line-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.line-card{background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,.1)}
+.lc-hdr{padding:10px 14px;color:#fff;font-weight:700;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+.lc-hdr.a{background:#1565C0} .lc-hdr.b{background:#2E7D32} .lc-hdr.d{background:#6A1B9A}
+.lc-hdr.su{background:#E65100} .lc-hdr.ks{background:#C62828}
+.line-card table{box-shadow:none;border-radius:0}
+.line-card th{background:#E8EAF6;color:#1565C0;border-color:#C5CAE9}
+.line-card.lc-b th{background:#E8F5E9;color:#2E7D32;border-color:#C8E6C9}
+.line-card.lc-d th{background:#F3E5F5;color:#6A1B9A;border-color:#CE93D8}
+.line-card.lc-su th{background:#FBE9E7;color:#E65100;border-color:#FFCCBC}
+.line-card.lc-ks th{background:#FFEBEE;color:#C62828;border-color:#FFCDD2}
+.line-card td{text-align:left;padding:5px 8px}
+.vacant-cell{color:#ccc;font-style:italic}
+
+/* Attendance */
+.att-wrap{overflow-x:auto;overflow-y:clip;border-radius:10px;box-shadow:0 1px 8px rgba(0,0,0,.12);width:100%}
+.att-tbl{border-collapse:collapse;background:#fff;font-size:10px;white-space:nowrap;width:100%}
+.att-tbl th{background:#1565C0;color:#fff;padding:4px 2px;border:1px solid #0D47A1;min-width:28px;text-align:center;line-height:1.2;position:sticky;top:92px;z-index:20}
+.att-tbl th.hol{background:#78909C}
+.att-tbl td{padding:2px 2px;border:1px solid #E8E8E8;min-width:28px;text-align:center}
+.att-tbl td.sticky{position:sticky;background:#fff;z-index:5}
+.att-tbl th.sticky{position:sticky;z-index:25}
+.sL{left:0;min-width:34px;width:34px} .sC{left:34px;min-width:54px;width:54px} .sN{left:88px;min-width:46px;width:46px} .sT{left:134px;min-width:30px;width:30px}
+.sR-sum{position:sticky;right:46px;z-index:6;min-width:110px;width:110px;background:#F0F4FF}
+.sR-edit{position:sticky;right:0;z-index:6;min-width:46px;width:46px;background:#fff}
+.att-tbl th.sR-sum{position:sticky;right:46px;top:92px;z-index:25;background:#1A237E;min-width:110px}
+.att-tbl th.sR-edit{position:sticky;right:0;top:92px;z-index:25;background:#1A237E;min-width:46px}
+.att-hyu{background:#ECEFF1;color:#78909C;font-weight:600}
+.att-abs{background:#FFEBEE;color:#C62828;font-weight:700}
+.att-ot{background:#E8F5E9;color:#2E7D32;font-weight:700}
+.att-half{background:#FFF8E1;color:#E65100}
+.att-in{background:#E3F2FD} .att-out{background:#E8F5E9} .att-hr{background:#FFF9C4}
+.lc-line-cell{writing-mode:vertical-lr;text-align:center;font-weight:700;font-size:11px;vertical-align:middle;color:#fff;padding:3px 2px}
+.lca{background:#1565C0;border-color:#0D47A1} .lcb{background:#2E7D32;border-color:#1B5E20}
+.lcd{background:#6A1B9A;border-color:#4A148C} .lcs{background:#E65100;border-color:#BF360C}
+.lck{background:#C62828;border-color:#B71C1C}
+.att-tbl td[data-type]{cursor:cell}
+.att-tbl td[data-type]:hover{outline:1px dashed #90CAF9;outline-offset:-1px}
+.att-tbl th.date-hdr{cursor:pointer;transition:.15s}
+.att-tbl th.date-hdr:hover{background:#0D47A1!important;box-shadow:inset 0 -3px 0 #FFC107}
+.att-tbl th.hol.date-hdr:hover{background:#546E7A!important}
+
+/* Modal */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:500;align-items:center;justify-content:center;padding:16px}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:14px;width:100%;max-width:620px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.2)}
+.modal-hdr{background:#1565C0;color:#fff;padding:14px 20px;border-radius:14px 14px 0 0;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px;position:sticky;top:0}
+.modal-close{background:transparent;border:none;color:#fff;font-size:20px;cursor:pointer;line-height:1;padding:0 4px}
+.modal-body{padding:16px 20px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group.full{grid-column:1/-1}
+.form-label{font-size:11px;font-weight:700;color:#1565C0}
+.form-input{border:1.5px solid #DDD;border-radius:7px;padding:7px 10px;font-size:12px;font-family:inherit;outline:none;transition:.15s;background:#fff}
+.form-input:focus{border-color:#1565C0;box-shadow:0 0 0 2px rgba(21,101,192,.12)}
+.form-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid #EEE}
+
+/* Att edit modal */
+.att-edit-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.att-edit-tbl th{background:#E3F2FD;color:#1565C0;padding:5px;border:1px solid #BBDEFB;text-align:center}
+.att-edit-tbl td{padding:3px;border:1px solid #EEE}
+.att-edit-tbl td input{width:100%;border:1px solid #DDD;border-radius:4px;padding:3px 5px;font-size:11px;font-family:inherit;text-align:center}
+.att-edit-tbl tr.hol-row td{background:#F5F5F5}
+
+.info-bar{background:#fff;border-radius:10px;padding:11px 16px;margin-bottom:12px;box-shadow:0 1px 6px rgba(0,0,0,.1);display:flex;gap:16px;flex-wrap:wrap;font-size:12px}
+.empty-msg{padding:40px;text-align:center;color:#999;background:#fff;border-radius:10px;font-size:14px}
+.section-title{font-size:14px;font-weight:700;color:#1565C0;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid #1565C0}
+
+/* ── ORG CHART ── */
+#tab5{padding:12px;overflow:auto}
+.oc-wrap{min-width:1020px;background:#fff;padding:20px;font-family:'Malgun Gothic','맑은 고딕',sans-serif}
+.oc-to-box{display:inline-block;background:#1abc9c;color:#fff;font-size:21px;font-weight:900;padding:9px 26px;border:3px solid #16a085;letter-spacing:.5px}
+.oc-info{border:2px solid #444;padding:9px 14px;font-size:12px;font-weight:700;line-height:1.9;background:#fff}
+.oc-node{border:2px solid #333;padding:7px 16px;font-size:13px;font-weight:700;background:#fff;text-align:center;white-space:nowrap;box-sizing:border-box}
+.oc-node.teal{background:#1abc9c;color:#fff;border-color:#16a085}
+.oc-node.jojang{border-color:#333;min-width:140px}
+.oc-node.line-label{background:#a8dfc4;border-color:#333;font-size:12px;min-width:130px;line-height:1.6;padding:8px 12px}
+.oc-node.staff{text-align:left;font-size:12px;line-height:1.9;border-color:#333}
+.oc-worker-box{border:2px solid #333;padding:8px 12px;min-height:200px;font-size:12px;line-height:2.3;background:#fff;min-width:120px;vertical-align:top;box-sizing:border-box}
+.oc-col{display:flex;flex-direction:column;align-items:center}
+.oc-vl{width:2px;height:20px;background:#333;flex-shrink:0}
+.oc-hl{height:2px;background:#333}
+/* Connector row for tree branches */
+.oc-cxn-row{display:flex;width:100%}
+.oc-cxn-cell{flex:1;height:20px;position:relative}
+.oc-cxn-cell::before{content:'';position:absolute;top:0;left:0;right:0;border-top:2px solid #333}
+.oc-cxn-cell::after{content:'';position:absolute;top:0;left:50%;border-left:2px solid #333;height:100%}
+.oc-cxn-cell:first-child::before{left:50%}
+.oc-cxn-cell:last-child::before{right:50%}
+.oc-cxn-cell:only-child::before{display:none}
+.oc-cxn-cell:only-child::after{display:none}
+.oc-tier-row{display:flex;width:100%;align-items:stretch}
+.oc-tier-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:0;padding:0 8px;box-sizing:border-box}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>👥 인원관리 · 조립팀</h1>
+  <div style="display:flex;gap:8px">
+    <button class="hbtn" onclick="resetData()" style="border-color:rgba(255,100,100,.5);font-size:11px">데이터 초기화</button>
+    <button class="hbtn" onclick="window.close()">✕ 닫기</button>
+  </div>
+</div>
+
+<div class="nav-tabs">
+  <div class="nav-tab active" onclick="showTab(0)">인원현황</div>
+  <div class="nav-tab" onclick="showTab(1)">라인별 인원</div>
+  <div class="nav-tab" onclick="showTab(2)">근태현황</div>
+  <div class="nav-tab" onclick="showTab(3)">인증서 리스트</div>
+  <div class="nav-tab" onclick="showTab(4)">퇴사자 관리</div>
+  <div class="nav-tab" onclick="showTab(5)">조직도</div>
+</div>
+
+<!-- ══ TAB 0: 인원현황 ══ -->
+<div class="view active" id="tab0">
+  <div class="toolbar">
+    <span class="section-title" style="margin:0;border:0;padding:0">인원현황</span>
+    <div style="flex:1"></div>
+    <button class="btn btn-blue" onclick="openMemberModal()">+ 신규등록</button>
+  </div>
+  <div class="tbl-wrap"><table>
+    <thead><tr>
+      <th>순번</th><th>이름</th><th>국적</th><th>비자</th><th>용역업체</th>
+      <th>생년월일</th><th>나이</th><th>성별</th><th>혼인</th>
+      <th>입사년월일</th><th>연락처</th><th>카드번호</th><th>근무지</th><th>라인</th><th>사진</th><th>비고</th><th>관리</th>
+    </tr></thead>
+    <tbody id="memberBody"></tbody>
+  </table></div>
+</div>
+
+<!-- ══ TAB 1: 라인별 인원 ══ -->
+<div class="view" id="tab1">
+  <div class="info-bar" id="lineInfoBar"></div>
+  <div class="line-grid" id="lineGrid"></div>
+</div>
+
+<!-- ══ TAB 2: 근태현황 ══ -->
+<div class="view" id="tab2">
+  <div class="toolbar">
+    <label style="font-size:12px;font-weight:600;color:#555">월 선택</label>
+    <select id="monthSel" onchange="renderAtt()" class="form-input" style="width:90px;padding:6px 10px">
+      <option value="1">1월</option><option value="2">2월</option><option value="3">3월</option>
+      <option value="4">4월</option><option value="5">5월</option><option value="6">6월</option>
+      <option value="7">7월</option><option value="8">8월</option><option value="9">9월</option>
+      <option value="10">10월</option><option value="11" selected>11월</option>
+    </select>
+    <div style="flex:1"></div>
+    <button class="btn btn-blue" onclick="openMemberModal(null, true)">+ 신규등록</button>
+  </div>
+  <div id="attContainer"></div>
+</div>
+
+<!-- ══ TAB 3: 검사원 ══ -->
+<div class="view" id="tab3">
+  <div class="toolbar">
+    <span class="section-title" style="margin:0;border:0;padding:0">인증서 리스트</span>
+    <div style="flex:1"></div>
+    <button class="btn btn-blue" onclick="openCertModal()">+ 검사자 등록</button>
+  </div>
+  <div class="tbl-wrap"><table>
+    <thead><tr>
+      <th>순번</th><th>인증번호</th><th>성명</th><th>생산라인</th><th>부서</th><th>직급</th><th>자격종목</th><th>취득년도</th><th>현황</th><th>비고</th>
+    </tr></thead>
+    <tbody id="certBody"></tbody>
+  </table></div>
+</div>
+
+<!-- ══ TAB 4: 퇴사자 관리 ══ -->
+<div class="view" id="tab4">
+  <div class="toolbar">
+    <span class="section-title" style="margin:0;border:0;padding:0">퇴사자 관리</span>
+    <div style="flex:1"></div>
+    <button class="btn btn-orange" onclick="openRetireModal()">+ 퇴사자 등록</button>
+  </div>
+  <div class="tbl-wrap"><table>
+    <thead><tr>
+      <th>순번</th><th>이름</th><th>국적</th><th>비자</th><th>소속 업체</th><th>라인</th>
+      <th>입사일</th><th>퇴사일</th><th>퇴사 월</th><th>연락처</th><th>퇴사 사유</th><th>비고</th>
+    </tr></thead>
+    <tbody id="retiredBody"></tbody>
+  </table></div>
+</div>
+
+<!-- ══ TAB 5: 조직도 ══ -->
+<div class="view" id="tab5">
+  <div class="toolbar">
+    <span class="section-title" style="margin:0;border:0;padding:0">조직도</span>
+    <div style="flex:1"></div>
+    <button class="btn btn-blue btn-sm" onclick="window.print()">🖨 인쇄</button>
+    <button class="btn btn-gray btn-sm" onclick="renderOrgChart()">새로고침</button>
+  </div>
+  <div id="orgChartWrap"></div>
+</div>
+
+<!-- ══ 멤버 등록/편집 Modal ══ -->
+<div class="modal-bg" id="memberModal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span id="memberModalTitle">신규 인원 등록</span>
+      <button class="modal-close" onclick="closeModal('memberModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="mId">
+      <div class="form-grid">
+        <div class="form-group"><div class="form-label">이름 *</div><input class="form-input" id="mName" placeholder="이름"></div>
+        <div class="form-group"><div class="form-label">라인 *</div>
+          <select class="form-input" id="mLine">
+            <option value="A LINE">A LINE</option><option value="B LINE">B LINE</option>
+            <option value="D LINE">D LINE</option><option value="수리">수리</option><option value="검사/사무">검사/사무</option>
+          </select>
+        </div>
+        <div class="form-group"><div class="form-label">국적</div><input class="form-input" id="mNat" placeholder="중국/한국/베트남/러시아"></div>
+        <div class="form-group"><div class="form-label">비자</div><input class="form-input" id="mVisa" placeholder="F-4, F-5, F-6 등"></div>
+        <div class="form-group"><div class="form-label">용역업체</div><input class="form-input" id="mCo" placeholder="유현, 신성오토텍 등"></div>
+        <div class="form-group"><div class="form-label">성별</div>
+          <select class="form-input" id="mGender"><option>여</option><option>남</option></select>
+        </div>
+        <div class="form-group"><div class="form-label">혼인</div>
+          <select class="form-input" id="mMarital"><option>기혼</option><option>미혼</option></select>
+        </div>
+        <div class="form-group"><div class="form-label">생년월일</div><input class="form-input" id="mDob" placeholder="YYMMDD (예: 900101)"></div>
+        <div class="form-group"><div class="form-label">입사년월일 *</div><input class="form-input" id="mJoin" type="date"></div>
+        <div class="form-group"><div class="form-label">연락처</div><input class="form-input" id="mPhone" placeholder="010-0000-0000"></div>
+        <div class="form-group"><div class="form-label">카드번호</div><input class="form-input" id="mCard"></div>
+        <div class="form-group"><div class="form-label">근무지</div><input class="form-input" id="mLoc" value="고색동"></div>
+        <div class="form-group full"><div class="form-label">비고</div><input class="form-input" id="mNote"></div>
+      </div>
+      <!-- 사진 섹션 -->
+      <div style="margin:0 0 14px">
+        <div class="form-label" style="margin-bottom:6px">사진</div>
+        <div style="display:flex;align-items:center;gap:14px">
+          <div id="mPhotoThumb"
+               style="width:76px;height:76px;border:2px dashed #ccc;border-radius:8px;overflow:hidden;
+                      flex-shrink:0;display:flex;align-items:center;justify-content:center;
+                      background:#f8f9fa;cursor:pointer"
+               onclick="document.getElementById('mPhotoFileInput').click()" title="클릭하여 사진 선택">
+            <img id="mPhotoImg" style="width:100%;height:100%;object-fit:cover;display:none" src="">
+            <span id="mPhotoEmptyIcon" style="font-size:28px;color:#bbb">📷</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <button class="btn btn-blue btn-sm" type="button"
+                    onclick="document.getElementById('mPhotoFileInput').click()">📁 파일 선택</button>
+            <button class="btn btn-gray btn-sm" type="button" id="mPhotoDelBtn"
+                    style="display:none" onclick="_deleteModalPhoto()">삭제</button>
+          </div>
+        </div>
+        <input type="file" id="mPhotoFileInput" accept="image/*" style="display:none"
+               onchange="if(this.files[0])_handleModalPhotoFile(this.files[0]);this.value=''">
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-gray" onclick="closeModal('memberModal')">취소</button>
+        <button class="btn btn-blue" onclick="saveMember()">저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 검사자 등록 Modal ══ -->
+<div class="modal-bg" id="certModal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span>검사자 등록</span>
+      <button class="modal-close" onclick="closeModal('certModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><div class="form-label">인증번호 *</div><input class="form-input" id="certSscNo" placeholder="SSC-MA-032"></div>
+        <div class="form-group"><div class="form-label">성명 *</div><input class="form-input" id="certName" placeholder="이름"></div>
+        <div class="form-group"><div class="form-label">부서</div><input class="form-input" id="certDept" value="생산조립"></div>
+        <div class="form-group"><div class="form-label">직급</div><input class="form-input" id="certPos" value="사원"></div>
+        <div class="form-group"><div class="form-label">자격종목 *</div><input class="form-input" id="certQual" placeholder="공정검사, 불빛검사, 수리사 등"></div>
+        <div class="form-group"><div class="form-label">취득년도</div><input class="form-input" id="certYear" type="number" placeholder="2025"></div>
+        <div class="form-group full"><div class="form-label">비고</div><input class="form-input" id="certNote" placeholder=""></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-gray" onclick="closeModal('certModal')">취소</button>
+        <button class="btn btn-blue" onclick="saveCert()">등록</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 퇴사자 등록 Modal ══ -->
+<div class="modal-bg" id="retireModal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span>퇴사자 등록</span>
+      <button class="modal-close" onclick="closeModal('retireModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group full">
+          <div class="form-label">대상자 선택 *</div>
+          <select class="form-input" id="rWorker"><option value="">-- 퇴사자 선택 --</option></select>
+        </div>
+        <div class="form-group"><div class="form-label">퇴사일 *</div><input class="form-input" id="rDate" type="date"></div>
+        <div class="form-group"><div class="form-label">마지막 근무 월 *</div>
+          <select class="form-input" id="rMonth">
+            <option value="1">1월</option><option value="2">2월</option><option value="3">3월</option>
+            <option value="4">4월</option><option value="5">5월</option><option value="6">6월</option>
+            <option value="7">7월</option><option value="8">8월</option><option value="9">9월</option>
+            <option value="10">10월</option><option value="11">11월</option><option value="12">12월</option>
+          </select>
+        </div>
+        <div class="form-group"><div class="form-label">퇴사 사유</div><input class="form-input" id="rReason" placeholder="자진퇴사, 계약만료 등"></div>
+        <div class="form-group full"><div class="form-label">비고</div><input class="form-input" id="rNote"></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-gray" onclick="closeModal('retireModal')">취소</button>
+        <button class="btn btn-red" onclick="saveRetire()">퇴사 등록</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 일괄 등록 Modal ══ -->
+<div class="modal-bg" id="bulkAttModal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-hdr" style="background:#1565C0">
+      <span id="bulkModalTitle">일괄 출퇴근 등록</span>
+      <button class="modal-close" onclick="closeModal('bulkAttModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="background:#E3F2FD;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#1565C0;line-height:1.6">
+        해당 날짜의 출퇴근 시간을 <strong>전 인원에게 일괄 적용</strong>합니다.<br>
+        이후 연차·조퇴 등 예외 인원은 개별 셀 더블클릭으로 수정하세요.
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <div class="form-label">출근 시간</div>
+          <input class="form-input" id="bIn" placeholder="08:30" oninput="updateBulkHr()">
+        </div>
+        <div class="form-group">
+          <div class="form-label">퇴근 시간</div>
+          <input class="form-input" id="bOut" placeholder="17:30" oninput="updateBulkHr()">
+        </div>
+        <div class="form-group">
+          <div class="form-label">근무 시간 <span style="font-size:10px;color:#888;font-weight:400">(자동계산)</span></div>
+          <input class="form-input" id="bHr" placeholder="자동계산" readonly style="background:#F5F5F5;color:#555">
+        </div>
+        <div class="form-group">
+          <div class="form-label">사유</div>
+          <input class="form-input" id="bNote" placeholder="특이사항 없으면 빈칸">
+        </div>
+      </div>
+      <div style="margin-top:12px;padding:10px 12px;background:#F9F9F9;border-radius:8px;border:1px solid #EEE">
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer">
+          <input type="checkbox" id="bOverwrite" checked style="width:15px;height:15px;cursor:pointer">
+          <span><strong>전체 덮어쓰기</strong> — 이미 입력된 값도 모두 교체<br>
+          <span style="color:#888;font-size:11px">체크 해제 시: 비어있는 셀에만 적용</span></span>
+        </label>
+      </div>
+      <div id="bulkPreview" style="margin-top:10px;font-size:11px;color:#555;text-align:right"></div>
+      <div class="form-actions">
+        <button class="btn btn-gray" onclick="closeModal('bulkAttModal')">취소</button>
+        <button class="btn btn-blue" onclick="saveBulkAtt()">전체 적용</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 근태 편집 Modal ══ -->
+<div class="modal-bg" id="attModal">
+  <div class="modal" style="max-width:720px">
+    <div class="modal-hdr">
+      <span id="attModalTitle">근태 편집</span>
+      <button class="modal-close" onclick="closeModal('attModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <table class="att-edit-tbl" id="attEditTable"></table>
+      <div class="form-actions">
+        <button class="btn btn-gray" onclick="closeModal('attModal')">취소</button>
+        <button class="btn btn-blue" onclick="saveAttEdit()">저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+// SEED DATA
+// ══════════════════════════════════════════════════════════
+const SEED_KEY = 'im_v4';
+
+const MEMBERS_INIT = [
+  ['mb01','김춘화','중국','F-2','신성오토텍','851025',42,'여','기혼','2015-11-26','010-5625-5304','C440303-0592','고색동','검사/사무','22년 12/1 신성오토텍 소속변경',1],
+  ['mb02','김연미','중국','F-5','신성오토텍','890417',38,'여','기혼','2016-07-25','010-2316-0417','C440229-0592','고색동','D LINE','24년 12/1 신성오토텍 소속변경',1],
+  ['mb03','김선화','중국','F-4','신성오토텍','880411',39,'여','기혼','2018-01-15','010-6608-5304','C440228-0592','고색동','A LINE','24년 12/1 신성오토텍 소속변경',1],
+  ['mb04','차향미','중국','F-4','유현','890130',38,'여','미혼','2018-03-21','010-3360-0288','C440320-0592','고색동','검사/사무','',1],
+  ['mb05','조병현','한국','-','유현','811116',46,'여','미혼','2018-08-10','010-8981-5312','C440319-0592','고색동','D LINE','',1],
+  ['mb06','김천국','중국','F-4','유현','950728',32,'남','미혼','2020-10-05','010-2433-8660','C440301-0592','고색동','D LINE','',1],
+  ['mb07','윤지화','중국','F-4','유현','840708',43,'여','기혼','2021-02-22','010-5165-1809','C440313-0592','고색동','B LINE','',1],
+  ['mb08','타냐','러시아','F-6','유현','920525',35,'여','기혼','2022-02-14','010-8544-8048','C440318-0592','고색동','D LINE','',1],
+  ['mb09','허빈','중국','F-5','유현','870122',40,'여','기혼','2022-05-02','010-7441-2528','C440325-0592','고색동','A LINE','26년 1/1 JS테크원→유현',1],
+  ['mb10','이연홍','중국','F-4','유현','920227',35,'여','기혼','2023-05-09','010-2368-6921','C440306-0592','고색동','B LINE','26년 1/1 JS테크원→유현',1],
+  ['mb11','김춘실','중국','F-4','엠제이하이테크','900312',37,'여','미혼','2023-08-08','010-4362-8668','C700107-0599','고색동','검사/사무','',1],
+  ['mb12','김문련','중국','F-4','유현','860919',41,'여','기혼','2023-10-18','010-9726-5899','C750711-0602','고색동','A LINE','',1],
+  ['mb13','소명명','중국','F-5','유현','891009',38,'여','기혼','2024-03-11','010-2940-6888','C940506-0712','고색동','B LINE','26년 1/1 JS테크원→유현',1],
+  ['mb14','김련옥','중국','F-4','유현','811022',46,'여','기혼','2024-04-17','010-9389-6668','C930425-0693','고색동','B LINE','26년 1/1 JS테크원→유현',1],
+  ['mb15','홍지영','베트남','-','유현','840121',43,'여','기혼','2024-04-24','010-8203-3996','C440225-0592','고색동','A LINE','25년 7/1 코리아엠에스→유현',1],
+  ['mb16','노더쪽레','베트남','F-6','유현','811202',46,'여','기혼','2024-05-24','010-4997-7969','C401230-0672','고색동','D LINE','25년 12/1 채움→유현',1],
+  ['mb17','박철','중국','F-4','유현','920120',35,'남','미혼','2024-05-27','010-7773-8555','C440223-0592','고색동','수리','',1],
+  ['mb18','강영국','중국','F-4','신성오토텍','930124',34,'남','미혼','2024-06-03','010-6667-3440','C700109-0599','고색동','수리','',1],
+  ['mb19','박남수','중국','F-4','유현','900909',37,'남','미혼','2024-09-30','010-6889-3592','C940507-0712','고색동','수리','',1],
+  ['mb20','권여진','한국','-','유현','880822',39,'여','기혼','2024-10-01','010-6811-1907','C940503-0712','고색동','B LINE','25년 12/1 채움→유현',1],
+  ['mb21','왕민민','중국','F-6','유현','870215',40,'여','기혼','2025-02-17','010-8103-6267','C940413-0712','고색동','A LINE','',1],
+  ['mb22','서해란','중국','F-5','엠제이하이테크','800707',47,'여','기혼','2026-02-23','010-2326-3966','C930421-0693','고색동','B LINE','',2],
+  ['mb23','라이튀빈','베트남','F-6','워크온','850420',42,'여','기혼','2026-03-04','010-8039-0919','C440310-0592','고색동','B LINE','',3],
+  ['mb24','오춘영','중국','-','유현','960815',31,'여','기혼','2026-03-05','010-3980-1390','C940425-0712','고색동','A LINE','',3],
+  ['mb25','심문유','중국','-','유현','830407',44,'여','기혼','2026-03-05','010-3870-0608','C600514-0605','고색동','A LINE','',3],
+  ['mb26','서다빈','한국','-','SJ','900815',37,'여','미혼','2026-04-01','010-2544-7346','C440308-0592','고색동','B LINE','',4],
+  ['mb27','박미란','중국','F-5','SJ','860727',41,'여','기혼','2026-04-02','010-3968-8288','C930429-0693','고색동','B LINE','',4],
+  ['mb28','김은화','한국','-','워크온','851015',42,'여','기혼','2026-04-02','010-8540-4555','C930420-0693','고색동','D LINE','',4],
+  ['mb29','진여문','중국','F-2','유현','860305',41,'여','기혼','2026-04-07','010-8078-3687','C940430-0712','고색동','B LINE','',4],
+  ['mb30','정수양','중국','F-4','유현','940314',33,'여','미혼','2026-04-16','010-6682-5837','C930423-0693','고색동','A LINE','',4],
+  ['mb31','장명','중국','F-4','유현','930120',34,'남','기혼','2026-08-18','010-2368-6924','C940423-0712','고색동','D LINE','',8],
+  ['mb32','권해련','중국','F-4','엠제이하이테크','811201',46,'여','미혼','2026-08-27','010-7127-4601','C990909-0692','고색동','A LINE','',8],
+];
+// MEMBERS_INIT row: [id,name,nat,visa,co,dob,age,gender,marital,joinDate,phone,card,loc,line,note,activeFrom]
+
+const CERTS_DATA = [
+  [15,'SSC-MA-015','차향미','생산조립','사원','공정검사',2018,'재직',''],
+  [16,'SSC-MA-016','한효련','생산조립','사원','공정검사',2018,'재직',''],
+  [17,'SSC-MA-017','김연미','생산조립','사원','공정검사',2016,'재직',''],
+  [18,'SSC-MA-018','김춘화','생산조립','사원','공정검사',2015,'재직',''],
+  [19,'SSC-MA-019','강영국','생산조립','사원','수리사',2018,'재직',''],
+  [20,'SSC-MA-020','팡연','생산조립','사원','공정검사',2020,'재직',''],
+  [21,'SSC-MA-021','허해란','생산조립','사원','공정검사',2018,'퇴사','→ 김홍매 2021 승계'],
+  [22,'SSC-MA-022','우영선','생산조립','사원','공정검사',2020,'퇴사','→ 박춘화 2021 승계'],
+  [23,'SSC-MA-023','이광순','생산조립','사원','수리사',2020,'재직',''],
+  [24,'SSC-MA-024','김선화','생산조립','사원','불빛검사',2018,'재직',''],
+  [25,'SSC-MA-025','장지은','생산조립','사원','불빛검사',2018,'재직',''],
+  [26,'SSC-MA-026','김춘화','생산조립','사원','SCREW 작업자',2015,'재직',''],
+  [27,'SSC-MA-027','권해련','생산조립','사원','SCREW 작업자',2017,'재직',''],
+  [28,'SSC-MA-028','김홍연','생산조립','사원','SCREW 작업자',2018,'재직',''],
+  [29,'SSC-MA-029','조석범','생산조립','사원','SCREW 작업자',2020,'퇴사','→ 전군영 2021 승계'],
+  [30,'SSC-MA-030','김천국','생산조립','사원','SCREW 작업자',2020,'재직',''],
+  [31,'SSC-MA-031','엄일광','생산조립','사원','SCREW 작업자',2021,'퇴사','→ 정개승 2021 승계'],
+];
+
+// 공정 적격성 평가 인증서 (대시보드 CERT_INFO 기준, memberId 연결)
+const CERT_INFO_DATA = [
+  {memberId:'mb04',sscNo:'SSC-MA-030',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb02',sscNo:'SSC-MA-031',pos:'주임',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb18',sscNo:'SSC-MA-032',pos:'주임',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb20',sscNo:'SSC-MA-033',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb03',sscNo:'SSC-MA-034',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb07',sscNo:'SSC-MA-035',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb06',sscNo:'SSC-MA-036',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb05',sscNo:'SSC-MA-037',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb08',sscNo:'SSC-MA-038',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb11',sscNo:'SSC-MA-040',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb12',sscNo:'SSC-MA-041',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb09',sscNo:'SSC-MA-042',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb15',sscNo:'SSC-MA-044',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb14',sscNo:'SSC-MA-045',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb17',sscNo:'SSC-MA-047',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb16',sscNo:'SSC-MA-048',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb21',sscNo:'SSC-MA-049',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb10',sscNo:'SSC-MA-050',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+  {memberId:'mb22',sscNo:'SSC-MA-055',pos:'사원',dept:'생산조립',qualification:'공정 적격성',year:2026},
+];
+
+// November attendance seed - [line,company,name,in[],out[],hr[],note[]]
+// All arrays index 0=11/1 ... 10=11/11, 11-30 empty
+const H='휴무',A='결근';
+function p11(arr){const r=[...arr];while(r.length<31)r.push('');return r;}
+const NOV_SEED=[
+  ['검사/사무','신성','김춘화',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','20:00','17:30','17:30','17:30','17:30','','','17:30','17:30','12:20']),p11(['','10','8','8','8','8','','','8','8','4']),p11(['','','','','','','','','','','오후반차'])],
+  ['검사/사무','유현','차향미',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','8','8','','','8','8','8']),p11([])],
+  ['A','신성','김선화',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','20:00','17:30','12:20','17:30','','','17:30','17:30','17:30']),p11(['','8','10','8','4','8','','','8','8','8']),p11(['','','','','오후반차','','','','','',''])],
+  ['A','엠제이','김춘실',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','20:00','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','10','8','8','','','8','8','8']),p11([])],
+  ['A','유현','홍지영',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','8','8','','','8','8','8']),p11([])],
+  ['A','유현','김문련',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','8','8','','','8','8','8']),p11([])],
+  ['A','유현','허빈',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','12:20','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','4','8','','','8','8','8']),p11(['','','','','오후반차','','','','','',''])],
+  ['A','유현','왕민민',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','8','8','','','8','8','8']),p11([])],
+  ['A','유현','심문유',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','8','8','','','8','8','8']),p11([])],
+  ['A','유현','오춘영',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','8','8','','','8','8','8']),p11([])],
+  ['A','유현','정수양',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','8','8','','','8','8','8']),p11([])],
+  ['A','엠제이','권해련',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','8','8','','','8','8','8']),p11([])],
+  ['B','유현','윤지화',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','20:00','20:00','20:00','21:00','20:00','','','20:00','20:00','20:00']),p11(['','10','10','10','11','10','','','10','10','10']),p11([])],
+  ['B','유현','김련옥',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','20:00','20:00','20:00','21:00','20:00','','','20:00','20:00','20:00']),p11(['','10','10','10','11','10','','','10','10','10']),p11([])],
+  ['B','유현','소명명',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','20:00','20:00','20:00','21:00','20:00','','','20:00','20:00','20:00']),p11(['','10','10','10','11','10','','','10','10','10']),p11([])],
+  ['B','유현','권여진',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','20:00','20:00','20:00','21:00','20:00','','','20:00','20:00','20:00']),p11(['','10','10','10','11','10','','','10','10','10']),p11([])],
+  ['B','JS','서해란',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','20:00','20:00','20:00','21:00','20:00','','','20:00','20:00','20:00']),p11(['','10','10','10','11','10','','','10','10','10']),p11([])],
+  ['B','유현','이연홍',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','20:00','20:00','20:00','21:00','20:00','','','20:00','20:00','20:00']),p11(['','10','10','10','11','10','','','10','10','10']),p11([])],
+  ['B','SJ','서다빈',p11([H,'08:30','08:30',A,A,'08:30',H,H,'08:30','08:30','08:30']),p11(['','20:00','17:30','','','20:00','','','20:00','20:00','20:00']),p11(['','10','8','','','10','','','10','10','10']),p11([])],
+  ['B','워크온','라이튀빈',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','20:00','20:00','20:00','21:00','12:20','','','20:00','20:00','20:00']),p11(['','10','10','10','11','4','','','10','10','10']),p11(['','','','','','오후반차','','','','',''])],
+  ['B','SJ','박미란',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','20:00','21:00','20:00','','','20:00','20:00','20:00']),p11(['','8','8','10','11','10','','','10','10','10']),p11([])],
+  ['B','유현','진여문',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','20:00','20:00','20:00','21:00','20:00','','','20:00','20:00','20:00']),p11(['','10','10','10','11','10','','','10','10','10']),p11([])],
+  ['D','신성','김연미',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','15:00','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','5','8','8','','','8','8','8']),p11(['','','','조퇴','','','','','','',''])],
+  ['D','유현','타냐',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','8','8','','','8','8','8']),p11([])],
+  ['D','유현','노더쪽레',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','21:00','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','11','8','','','8','8','8']),p11([])],
+  ['D','유현','조병현',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','20:00','','','17:30','17:30','17:30']),p11(['','8','8','8','8','10','','','8','8','8']),p11([])],
+  ['D','유현','김천국',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','8','8','','','8','8','8']),p11([])],
+  ['D','워크온','김은화',p11([H,'08:30','08:30','08:30','08:30',A,H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','','','','17:30','17:30','17:30']),p11(['','8','8','8','8','','','','8','8','8']),p11([])],
+  ['D','유현','장명',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','8','8','','','8','8','8']),p11([])],
+  ['수리','신성','강영국',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','20:00','20:00','20:00','20:00','20:00','','','20:00','20:00','20:00']),p11(['','10','10','10','10','10','','','10','10','10']),p11([])],
+  ['수리','유현','박철',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30',A]),p11(['','17:30','17:30','17:30','17:30','17:30','','','17:30','17:30','']),p11(['','8','8','8','8','8','','','8','8','']),p11([])],
+  ['수리','유현','박남수',p11([H,'08:30','08:30','08:30','08:30','08:30',H,H,'08:30','08:30','08:30']),p11(['','17:30','17:30','17:30','17:30','17:30','','','17:30','17:30','17:30']),p11(['','8','8','8','8','8','','','8','8','8']),p11([])],
+];
+
+// November day headers [date, day-of-week]
+const NOV_DAYS=[['11/1','일'],['11/2','월'],['11/3','화'],['11/4','수'],['11/5','목'],['11/6','금'],['11/7','토'],['11/8','일'],['11/9','월'],['11/10','화'],['11/11','수'],['11/12','목'],['11/13','금'],['11/14','토'],['11/15','일'],['11/16','월'],['11/17','화'],['11/18','수'],['11/19','목'],['11/20','금'],['11/21','토'],['11/22','일'],['11/23','월'],['11/24','화'],['11/25','수'],['11/26','목'],['11/27','금'],['11/28','토'],['11/29','일'],['11/30','월'],['12/1','화']];
+const HOL_IDX=new Set([0,6,7,13,14,20,21,27,28,30]);
+
+// Generic days per month (non-leap 2026)
+const MONTH_DAYS=[0,31,28,31,30,31,30,31,31,30,31,30,31];
+function getDayHeaders(mo){
+  const days=[];
+  const start=new Date(2026,mo-1,1).getDay();
+  const DOW=['일','월','화','수','목','금','토'];
+  const cnt=MONTH_DAYS[mo];
+  for(let d=1;d<=cnt;d++){
+    const dow=DOW[(start+d-1)%7];
+    days.push([mo+'/'+d,dow]);
+  }
+  return days;
+}
+function getHolIdx(mo){
+  const headers=getDayHeaders(mo);
+  const s=new Set();
+  headers.forEach((h,i)=>{if(h[1]==='토'||h[1]==='일')s.add(i);});
+  return s;
+}
+
+// ══════════════════════════════════════════════════════════
+// STORAGE
+// ══════════════════════════════════════════════════════════
+function getMembers(){return JSON.parse(localStorage.getItem('im_members')||'[]');}
+function saveMembers(m){localStorage.setItem('im_members',JSON.stringify(m));}
+function getRetired(){return JSON.parse(localStorage.getItem('im_retired')||'[]');}
+function saveRetired(r){localStorage.setItem('im_retired',JSON.stringify(r));}
+function getAtt(mo){return JSON.parse(localStorage.getItem('im_att_'+mo)||'[]');}
+function saveAtt(mo,a){localStorage.setItem('im_att_'+mo,JSON.stringify(a));}
+function getCerts(){return JSON.parse(localStorage.getItem('im_certs')||'null');}
+function saveCerts(c){localStorage.setItem('im_certs',JSON.stringify(c));}
+
+const RETIRED_SEED_DATA = [
+  {"id":"ret-001","name":"손은택","nationality":"중국","visa":"F-4","company":"유 현","line":"D LINE","joinDate":"2025-12-17","retireDate":"2026-01-03","retireMonth":1,"phone":"010-3271-7037","reason":"","note":""},
+  {"id":"ret-002","name":"허향미","nationality":"중국","visa":"F-4","company":"유 현","line":"C LINE","joinDate":"2021-08-18","retireDate":"2026-01-06","retireMonth":1,"phone":"010-7772-5408","reason":"","note":""},
+  {"id":"ret-003","name":"이해영","nationality":"중국","visa":"F-5","company":"JS 테크원","line":"B LINE","joinDate":"2026-01-06","retireDate":"2026-01-09","retireMonth":1,"phone":"010-73668589","reason":"","note":""},
+  {"id":"ret-004","name":"유광복","nationality":"중국","visa":"F-4","company":"유 현","line":"D LINE","joinDate":"2026-01-09","retireDate":"2026-01-20","retireMonth":1,"phone":"010-6576-6887","reason":"","note":""},
+  {"id":"ret-005","name":"김려","nationality":"중국","visa":"F-4","company":"유 현","line":"D LINE","joinDate":"2026-01-09","retireDate":"2026-01-20","retireMonth":1,"phone":"010-6573-2288","reason":"","note":""},
+  {"id":"ret-006","name":"채걸","nationality":"중국","visa":"F-4","company":"유 현","line":"D LINE","joinDate":"2026-01-19","retireDate":"2026-01-22","retireMonth":1,"phone":"101-2154-9386","reason":"","note":""},
+  {"id":"ret-007","name":"김향란","nationality":"중국","visa":"F-4","company":"신성오토텍","line":"A LINE","joinDate":"2022-08-10","retireDate":"2026-01-26","retireMonth":1,"phone":"010-5032-4261","reason":"","note":"24년 12/1일부터 신성오토텍소속변경"},
+  {"id":"ret-008","name":"박지영","nationality":"베트남","visa":"F-6","company":"JS 테크원","line":"B LINE","joinDate":"2024-01-26","retireDate":"2026-02-02","retireMonth":2,"phone":"010-2051-0509","reason":"","note":""},
+  {"id":"ret-009","name":"조위림","nationality":"중국","visa":"F-5","company":"유 현","line":"D LINE","joinDate":"2026-02-02","retireDate":"2026-02-04","retireMonth":2,"phone":"010-7750-8877","reason":"","note":""},
+  {"id":"ret-010","name":"차우동","nationality":"중국","visa":"F-4","company":"유 현","line":"D LINE","joinDate":"2026-02-09","retireDate":"2026-02-12","retireMonth":2,"phone":"010-2372-6677","reason":"","note":""},
+  {"id":"ret-011","name":"김수정","nationality":"내국인","visa":"","company":"채 움","line":"B LINE","joinDate":"2026-02-02","retireDate":"2026-02-11","retireMonth":2,"phone":"101-9524-7332","reason":"","note":""},
+  {"id":"ret-012","name":"장미","nationality":"중국","visa":"F-4","company":"유 현","line":"D LINE","joinDate":"2026-01-06","retireDate":"2026-02-10","retireMonth":2,"phone":"010-3292-1889","reason":"","note":""},
+  {"id":"ret-013","name":"임홍매","nationality":"중국","visa":"F-4","company":"유 현","line":"B LINE","joinDate":"2026-02-02","retireDate":"2026-02-28","retireMonth":2,"phone":"010-7588-1066","reason":"","note":""},
+  {"id":"ret-014","name":"엄재웅","nationality":"한국","visa":"","company":"채 움","line":"수리","joinDate":"2026-02-26","retireDate":"2026-03-04","retireMonth":3,"phone":"010-7489-1190","reason":"","note":""},
+  {"id":"ret-015","name":"안세정","nationality":"한국","visa":"","company":"채 움","line":"A LINE","joinDate":"2026-02-25","retireDate":"2026-03-04","retireMonth":3,"phone":"010-5211-5352","reason":"","note":""},
+  {"id":"ret-016","name":"신채연","nationality":"한국","visa":"","company":"채 움","line":"C LINE","joinDate":"2026-03-03","retireDate":"2026-03-04","retireMonth":3,"phone":"010-8103-1764","reason":"","note":""},
+  {"id":"ret-017","name":"오진아","nationality":"한국","visa":"","company":"S J","line":"D LINE","joinDate":"2026-03-03","retireDate":"2026-03-05","retireMonth":3,"phone":"010-8626-5352","reason":"","note":""},
+  {"id":"ret-018","name":"박베눌린","nationality":"필리핀","visa":"","company":"S J","line":"C LINE","joinDate":"2026-03-03","retireDate":"2026-03-07","retireMonth":3,"phone":"010-5812-1988","reason":"","note":""},
+  {"id":"ret-019","name":"김하령","nationality":"한국","visa":"","company":"S J","line":"C LINE","joinDate":"2026-03-03","retireDate":"2026-03-10","retireMonth":3,"phone":"0105021-8653","reason":"","note":""},
+  {"id":"ret-020","name":"고연","nationality":"중국","visa":"","company":"채 움","line":"B LINE","joinDate":"2026-02-10","retireDate":"2026-03-11","retireMonth":3,"phone":"010-5757-7263","reason":"","note":""},
+  {"id":"ret-021","name":"조영숙","nationality":"한국","visa":"","company":"채 움","line":"B LINE","joinDate":"2026-02-10","retireDate":"2026-03-12","retireMonth":3,"phone":"010-9322-5241","reason":"","note":"식당카드 미반납"},
+  {"id":"ret-022","name":"권정혜","nationality":"한국","visa":"","company":"S J","line":"C LINE","joinDate":"2026-03-03","retireDate":"2026-03-12","retireMonth":3,"phone":"010-9186-8343","reason":"","note":""},
+  {"id":"ret-023","name":"옌 안","nationality":"베트남","visa":"","company":"유 현","line":"A LINE","joinDate":"2026-03-05","retireDate":"2026-03-12","retireMonth":3,"phone":"010-6379-1990","reason":"","note":""},
+  {"id":"ret-024","name":"김수정","nationality":"중국","visa":"F-5","company":"워크온","line":"C LINE","joinDate":"2026-03-09","retireDate":"2026-03-16","retireMonth":3,"phone":"010-5812-2014","reason":"","note":""},
+  {"id":"ret-025","name":"김은화","nationality":"중국","visa":"F-4","company":"JS 테크원","line":"D LINE","joinDate":"2026-03-09","retireDate":"2026-03-16","retireMonth":3,"phone":"010-7368-6888","reason":"","note":""},
+  {"id":"ret-026","name":"윤수경","nationality":"한국","visa":"","company":"유 현","line":"C LINE","joinDate":"2026-03-17","retireDate":"2026-03-18","retireMonth":3,"phone":"010-7906-5053","reason":"","note":""},
+  {"id":"ret-027","name":"김민채","nationality":"한국","visa":"","company":"워크온","line":"A LINE","joinDate":"2026-03-19","retireDate":"2026-03-18","retireMonth":3,"phone":"010-2302-3902","reason":"","note":""},
+  {"id":"ret-028","name":"이향","nationality":"중국","visa":"","company":"피 플","line":"C LINE","joinDate":"2026-03-04","retireDate":"2026-03-20","retireMonth":3,"phone":"010-5405-3531","reason":"","note":""},
+  {"id":"ret-029","name":"이설매","nationality":"중국","visa":"F-5","company":"코리아 엠에스","line":"C LINE","joinDate":"2026-03-10","retireDate":"2026-03-20","retireMonth":3,"phone":"010-5598-3295","reason":"","note":""},
+  {"id":"ret-030","name":"김보경","nationality":"한국","visa":"","company":"피 플","line":"C LINE","joinDate":"2026-03-18","retireDate":"2026-03-23","retireMonth":3,"phone":"010-7317-0569","reason":"","note":""},
+  {"id":"ret-031","name":"이하린","nationality":"한국","visa":"","company":"워크온","line":"C LINE","joinDate":"2026-03-25","retireDate":"2026-03-25","retireMonth":3,"phone":"010-3036-2862","reason":"","note":""},
+  {"id":"ret-032","name":"지애월","nationality":"한국","visa":"","company":"엠에스","line":"C LINE","joinDate":"2026-03-26","retireDate":"2026-03-27","retireMonth":3,"phone":"010-7675-7189","reason":"","note":""},
+  {"id":"ret-033","name":"전홍련","nationality":"중국","visa":"F-4","company":"유 현","line":"B LINE","joinDate":"2026-01-15","retireDate":"2026-03-27","retireMonth":3,"phone":"010-6598-2341","reason":"","note":""},
+  {"id":"ret-034","name":"이영표","nationality":"중국","visa":"","company":"S J","line":"수리","joinDate":"2026-03-05","retireDate":"2026-03-27","retireMonth":3,"phone":"010-2293-7757","reason":"","note":""},
+  {"id":"ret-035","name":"강승원","nationality":"한국","visa":"","company":"채 움","line":"A LINE","joinDate":"2026-02-26","retireDate":"2026-03-31","retireMonth":3,"phone":"010-8268-9069","reason":"","note":""},
+  {"id":"ret-036","name":"김해란","nationality":"중국","visa":"F-4","company":"유 현","line":"D LINE","joinDate":"2026-04-01","retireDate":"2026-04-01","retireMonth":4,"phone":"010-3391-6826","reason":"","note":""},
+  {"id":"ret-037","name":"정윤정","nationality":"한국","visa":"","company":"워크온","line":"A LINE","joinDate":"2026-04-06","retireDate":"2026-04-06","retireMonth":4,"phone":"010-3184-8660","reason":"","note":""},
+  {"id":"ret-038","name":"서명순","nationality":"중국","visa":"F-4","company":"유 현","line":"A LINE","joinDate":"2026-04-09","retireDate":"2026-04-11","retireMonth":4,"phone":"010-5758-8303","reason":"","note":""},
+  {"id":"ret-039","name":"티김다오","nationality":"베트남","visa":"","company":"유 현","line":"D LINE","joinDate":"2026-04-02","retireDate":"2026-04-10","retireMonth":4,"phone":"010-2104-6974","reason":"","note":""},
+  {"id":"ret-040","name":"박소연","nationality":"한국","visa":"","company":"워크온","line":"C LINE","joinDate":"2026-04-01","retireDate":"2026-04-14","retireMonth":4,"phone":"010-2425-2084","reason":"","note":""},
+  {"id":"ret-041","name":"임희정","nationality":"한국","visa":"","company":"워크온","line":"C LINE","joinDate":"2026-04-12","retireDate":"2026-04-15","retireMonth":4,"phone":"010-5615-7428","reason":"","note":""},
+  {"id":"ret-042","name":"김현정","nationality":"한국","visa":"","company":"S J","line":"C LINE","joinDate":"2026-04-17","retireDate":"2026-04-20","retireMonth":4,"phone":"010-4128-0926","reason":"","note":""},
+  {"id":"ret-043","name":"윤주희","nationality":"한국","visa":"","company":"S J","line":"C LINE","joinDate":"2026-04-20","retireDate":"2026-04-20","retireMonth":4,"phone":"010-2539-2444","reason":"","note":""},
+  {"id":"ret-044","name":"전금화","nationality":"중국","visa":"F-4","company":"유 현","line":"A LINE","joinDate":"2023-10-19","retireDate":"2026-04-30","retireMonth":4,"phone":"010-2154-0997","reason":"","note":""},
+  {"id":"ret-045","name":"이진아","nationality":"한국","visa":"","company":"S J","line":"B LINE","joinDate":"2026-03-25","retireDate":"2026-04-30","retireMonth":4,"phone":"010-8673-2779","reason":"","note":""},
+  {"id":"ret-046","name":"이진주","nationality":"베트남","visa":"","company":"유 현","line":"A LINE","joinDate":"2026-05-07","retireDate":"2026-05-09","retireMonth":5,"phone":"010-4881-3598","reason":"","note":""},
+  {"id":"ret-047","name":"조미홍","nationality":"중국","visa":"F-5","company":"워크온","line":"B LINE","joinDate":"2026-05-07","retireDate":"2026-05-12","retireMonth":5,"phone":"010-3075-0414","reason":"","note":""},
+  {"id":"ret-048","name":"조미정","nationality":"중국","visa":"F-5","company":"워크온","line":"C LINE","joinDate":"2026-05-07","retireDate":"2026-05-12","retireMonth":5,"phone":"010-7679-0829","reason":"","note":""},
+  {"id":"ret-049","name":"유소영","nationality":"중국","visa":"F-4","company":"JS 테크원","line":"D LINE","joinDate":"2026-04-12","retireDate":"2026-05-12","retireMonth":5,"phone":"010-6665-9422","reason":"","note":""},
+  {"id":"ret-050","name":"한연주","nationality":"한국","visa":"","company":"S J","line":"C LINE","joinDate":"2026-05-19","retireDate":"2026-05-22","retireMonth":5,"phone":"0103056-5867","reason":"","note":""},
+  {"id":"ret-051","name":"강슬기","nationality":"한국","visa":"","company":"S J","line":"A LINE","joinDate":"2026-05-19","retireDate":"2026-05-22","retireMonth":5,"phone":"010-3175-5060","reason":"","note":""},
+  {"id":"ret-052","name":"김은아","nationality":"한국","visa":"","company":"S J","line":"B LINE","joinDate":"2026-05-18","retireDate":"2026-05-27","retireMonth":5,"phone":"010-6488-1275","reason":"","note":""},
+  {"id":"ret-053","name":"김봉남","nationality":"중국","visa":"F-4","company":"유 현","line":"D LINE","joinDate":"2026-01-23","retireDate":"2026-06-24","retireMonth":6,"phone":"010-8777-8056","reason":"","note":""},
+  {"id":"ret-054","name":"남영란","nationality":"중국","visa":"F-4","company":"S J","line":"C LINE","joinDate":"2026-04-22","retireDate":"2026-06-30","retireMonth":6,"phone":"010-9106-1678","reason":"","note":""},
+  {"id":"ret-055","name":"이해숙","nationality":"중국","visa":"F-4","company":"유 현","line":"검사/사무","joinDate":"2024-06-04","retireDate":"2026-07-14","retireMonth":7,"phone":"010-2563-0523","reason":"","note":""},
+  {"id":"ret-056","name":"송용남","nationality":"중국","visa":"F-4","company":"JS 테크원","line":"D LINE","joinDate":"2026-02-12","retireDate":"2026-07-16","retireMonth":7,"phone":"010-5878-8847","reason":"","note":""},
+  {"id":"ret-057","name":"김혜미","nationality":"한국","visa":"","company":"S J","line":"B LINE","joinDate":"2026-03-16","retireDate":"2026-07-20","retireMonth":7,"phone":"010-9451-1305","reason":"","note":""},
+  {"id":"ret-058","name":"진영일","nationality":"중국","visa":"","company":"유 현","line":"수리","joinDate":"2026-03-27","retireDate":"2026-07-31","retireMonth":7,"phone":"010-8077-8808","reason":"","note":""},
+  {"id":"ret-059","name":"강소리","nationality":"한국","visa":"","company":"S J","line":"A LINE","joinDate":"2026-03-05","retireDate":"2026-09-07","retireMonth":9,"phone":"010-3556-1525","reason":"","note":""},
+  {"id":"ret-060","name":"김우연","nationality":"한국","visa":"","company":"워크온","line":"A LINE","joinDate":"2026-09-09","retireDate":"2026-09-09","retireMonth":9,"phone":"010-2364-5110","reason":"","note":""},
+  {"id":"ret-061","name":"안정은","nationality":"한국","visa":"","company":"워크온","line":"A LINE","joinDate":"2026-09-11","retireDate":"2026-09-11","retireMonth":9,"phone":"010-5899-6486","reason":"","note":""},
+  {"id":"ret-062","name":"추승연","nationality":"한국","visa":"","company":"워크온","line":"A LINE","joinDate":"2026-09-11","retireDate":"2026-09-11","retireMonth":9,"phone":"010-4773-1415","reason":"","note":""},
+  {"id":"ret-063","name":"윤미숙","nationality":"한국","visa":"","company":"워크온","line":"A LINE","joinDate":"2026-09-14","retireDate":"2026-09-14","retireMonth":9,"phone":"010-5512-1225","reason":"","note":""},
+  {"id":"ret-064","name":"김은주","nationality":"한국","visa":"","company":"S J","line":"A LINE","joinDate":"2026-09-14","retireDate":"2026-09-23","retireMonth":9,"phone":"010-9157-0509","reason":"","note":""},
+  {"id":"ret-065","name":"김미현","nationality":"한국","visa":"","company":"S J","line":"A LINE","joinDate":"2026-04-02","retireDate":"2026-09-30","retireMonth":9,"phone":"010-3165-2051","reason":"","note":""},
+  {"id":"ret-066","name":"김희","nationality":"중국","visa":"F-4","company":"유 현","line":"B LINE","joinDate":"2022-10-24","retireDate":"2026-09-30","retireMonth":9,"phone":"010-5898-0028","reason":"","note":"26년1월1일 JS 테크원→유현소속 변경"},
+  {"id":"ret-067","name":"김윤정","nationality":"한국","visa":"","company":"워크온","line":"검사/사무","joinDate":"2026-03-12","retireDate":"2026-10-13","retireMonth":10,"phone":"010-8488-8209","reason":"","note":""},
+  {"id":"ret-068","name":"이서연","nationality":"중국","visa":"F-4","company":"워크온","line":"A LINE","joinDate":"2026-09-14","retireDate":"2026-10-26","retireMonth":10,"phone":"010-2197-9959","reason":"","note":""}
+];
+
+function initData(){
+  if(localStorage.getItem(SEED_KEY)) return;
+  const members=MEMBERS_INIT.map(m=>({
+    id:m[0],num:parseInt(m[0].replace('mb','')),name:m[1],nationality:m[2],visa:m[3],company:m[4],
+    dob:m[5],age:m[6],gender:m[7],marital:m[8],joinDate:m[9],phone:m[10],card:m[11],
+    location:m[12],line:m[13],note:m[14],activeFrom:m[15],activeTo:null,status:'active'
+  }));
+  saveMembers(members);
+  saveRetired(RETIRED_SEED_DATA);
+  saveCerts(CERTS_DATA.map(c=>({num:c[0],sscNo:c[1],name:c[2],dept:c[3],pos:c[4],qualification:c[5],year:c[6],status:c[7],note:c[8]})));
+  // Seed November
+  const att11=NOV_SEED.map((w,i)=>{
+    const mb=members.find(m=>m.name===w[2]);
+    return {id:'a11_'+i,workerId:mb?mb.id:null,line:w[0],company:w[1],name:w[2],
+      in:w[3],out:w[4],hr:w[5],note:w[6]};
+  });
+  saveAtt(11,att11);
+  localStorage.setItem(SEED_KEY,'1');
+}
+
+function resetData(){
+  if(!confirm('모든 데이터를 초기 상태로 되돌립니까?\n(입력한 내용이 모두 삭제됩니다)')) return;
+  localStorage.removeItem(SEED_KEY);
+  localStorage.removeItem('im_members');
+  localStorage.removeItem('im_retired');
+  localStorage.removeItem('im_certs');
+  for(let m=1;m<=12;m++) localStorage.removeItem('im_att_'+m);
+  initData();
+  renderAll();
+  alert('초기화 완료');
+}
+
+// ══════════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════════
+function lineBadge(line){
+  const cls={
+    'A LINE':'la','B LINE':'lb','D LINE':'ld',
+    'A':'la','B':'lb','D':'ld','수리':'ls','검사/사무':'lk'
+  };
+  return `<span class="line-badge ${cls[line]||'la'}">${line}</span>`;
+}
+function lineShort(line){
+  return line.replace(' LINE','');
+}
+function lineOrder(line){
+  const o={'검사/사무':0,'A LINE':1,'A':1,'B LINE':2,'B':2,'D LINE':3,'D':3,'수리':4};
+  return o[line]??99;
+}
+function newId(){return 'mb'+Date.now();}
+function getActiveForMonth(month){
+  return getMembers().filter(m=>m.activeFrom<=month&&(m.activeTo===null||m.activeTo>=month)&&m.status!=='retired_hidden');
+}
+
+// Ensure att entry exists for a worker in a month
+function ensureAttEntry(mo, member){
+  const att=getAtt(mo);
+  if(att.find(a=>a.workerId===member.id)) return;
+  const days=MONTH_DAYS[mo]+(mo===11?1:0); // Nov has 12/1 too
+  const empty=Array(31).fill('');
+  att.push({id:'a'+mo+'_'+Date.now(),workerId:member.id,
+    line:lineShort(member.line),company:member.company,name:member.name,
+    in:[...empty],out:[...empty],hr:[...empty],note:[...empty]});
+  saveAtt(mo,att);
+}
+
+// ══════════════════════════════════════════════════════════
+// RENDER: 인원현황
+// ══════════════════════════════════════════════════════════
+function renderMembers(){
+  const members=getMembers();
+  const retired=getRetired();
+  const retiredIds=new Set(retired.map(r=>r.id));
+  const tbody=document.getElementById('memberBody');
+  tbody.innerHTML=members.map((m,i)=>{
+    const isRetired=retiredIds.has(m.id)||m.activeTo!==null;
+    return `<tr class="${isRetired?'retired-row':''}">
+      <td>${i+1}</td>
+      <td style="font-weight:700">${m.name}${isRetired?'<span style="font-size:10px;color:#C62828;margin-left:4px">[퇴사]</span>':''}</td>
+      <td>${m.nationality||''}</td><td>${m.visa||'-'}</td><td>${m.company||''}</td>
+      <td>${m.dob||''}</td><td>${m.age||''}</td><td>${m.gender||''}</td><td>${m.marital||''}</td>
+      <td>${m.joinDate||''}</td><td>${m.phone||''}</td>
+      <td style="font-size:10px">${m.card||''}</td><td>${m.location||''}</td>
+      <td>${lineBadge(m.line)}</td>
+      <td style="text-align:center;min-width:60px">${photoThumb(m.id)}</td>
+      <td style="font-size:11px;text-align:left;max-width:160px;white-space:normal">${m.note||''}</td>
+      <td>
+        <button class="btn btn-blue btn-sm" onclick="openMemberModal('${m.id}')">편집</button>
+        ${!isRetired?`<button class="btn btn-orange btn-sm" style="margin-left:3px" onclick="openRetireModalFor('${m.id}')">퇴사</button>`:''}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════
+// RENDER: 라인별 인원
+// ══════════════════════════════════════════════════════════
+function renderLines(){
+  const members=getMembers().filter(m=>m.activeTo===null);
+  const lines=['검사/사무','A LINE','B LINE','D LINE','수리'];
+  const clsMap={'A LINE':'a','B LINE':'b','D LINE':'d','수리':'su','검사/사무':'ks'};
+  const cardCls={'A LINE':'','B LINE':'lc-b','D LINE':'lc-d','수리':'lc-su','검사/사무':'lc-ks'};
+
+  const totals={};
+  lines.forEach(l=>{totals[l]=members.filter(m=>m.line===l).length;});
+  const total=Object.values(totals).reduce((a,b)=>a+b,0);
+  document.getElementById('lineInfoBar').innerHTML=
+    `<span>전체 현재원 <strong>${total}</strong>명</span>
+    ${lines.map(l=>`<span>${l} <strong>${totals[l]}</strong>명</span>`).join('')}`;
+
+  document.getElementById('lineGrid').innerHTML=lines.map(line=>{
+    const ws=members.filter(m=>m.line===line).sort((a,b)=>a.joinDate.localeCompare(b.joinDate));
+    const cls=clsMap[line];
+    return `<div class="line-card ${cardCls[line]}">
+      <div class="lc-hdr ${cls}"><span>${line}</span><span style="font-size:11px;opacity:.85">현재원 ${ws.length}명</span></div>
+      <table>
+        <thead><tr><th>번호</th><th>이름</th><th>공정·비고</th></tr></thead>
+        <tbody>${ws.map((w,i)=>`<tr>
+          <td style="text-align:center;color:#888;font-weight:700">${i+1}</td>
+          <td style="font-weight:600">${w.name}</td>
+          <td style="font-size:11px;color:#555;text-align:left">${w.note||''}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════
+// RENDER: 근태현황
+// ══════════════════════════════════════════════════════════
+let attEditState=null;
+
+function renderAtt(){
+  const mo=parseInt(document.getElementById('monthSel').value);
+  const workers=getActiveForMonth(mo).sort((a,b)=>lineOrder(a.line)-lineOrder(b.line));
+  const att=getAtt(mo);
+  const headers=mo===11?NOV_DAYS:getDayHeaders(mo);
+  const holIdx=mo===11?HOL_IDX:getHolIdx(mo);
+
+  if(workers.length===0){
+    document.getElementById('attContainer').innerHTML=`<div class="empty-msg">${mo}월에 근무한 인원이 없습니다.</div>`;
+    return;
+  }
+
+  // Header
+  let hdr=`<tr>
+    <th class="sticky sL" rowspan="2" style="z-index:25">라인</th>
+    <th class="sticky sC" rowspan="2" style="z-index:25">업체명</th>
+    <th class="sticky sN" rowspan="2" style="z-index:25">이름</th>
+    <th class="sticky sT" rowspan="2" style="z-index:25">구분</th>`;
+  headers.forEach((d,i)=>{
+    const isHol=holIdx.has(i);
+    hdr+=`<th class="${isHol?'hol ':''}date-hdr" onclick="openBulkAttModal(${mo},${i},'${d[0]}','${d[1]}')" title="${d[0]}(${d[1]}) 클릭: 전 인원 일괄 등록">${d[0]}<br><span style="font-size:9px">${d[1]}</span></th>`;
+  });
+  hdr+=`<th rowspan="2" class="sR-sum">합계</th><th rowspan="2" class="sR-edit">편집</th></tr>`;
+
+  // Body
+  let body='';
+  let prevLine='';
+  workers.forEach(w=>{
+    const lineKey=lineShort(w.line);
+    const wa=att.find(a=>a.workerId===w.id)||{in:Array(31).fill(''),out:Array(31).fill(''),hr:Array(31).fill(''),note:Array(31).fill('')};
+    const workDays=wa.in.filter(v=>v&&v!=='휴무'&&v!=='결근').length;
+    const totalHours=wa.hr.reduce((s,v)=>s+(Number(v)||0),0);
+    const lineRows=workers.filter(x=>lineShort(x.line)===lineKey).length*4;
+    const lcls={'A':'lca','B':'lcb','D':'lcd','수리':'lcs','검사/사무':'lck','검사':'lck'}[lineKey]||'lca';
+
+    ['출근','퇴근','시간','사유'].forEach((type,ti)=>{
+      const arr=ti===0?wa.in:ti===1?wa.out:ti===2?wa.hr:wa.note;
+      body+='<tr>';
+      if(ti===0){
+        if(prevLine!==lineKey){
+          body+=`<td class="sticky sL lc-line-cell ${lcls}" rowspan="${lineRows}" style="z-index:5;border:1px solid">${lineKey}</td>`;
+          prevLine=lineKey;
+        }
+        body+=`<td class="sticky sC" style="font-size:10px;color:#555;z-index:5" rowspan="4">${w.company}</td>`;
+        body+=`<td class="sticky sN" style="font-weight:700;color:#1A237E;z-index:5" rowspan="4">${w.name}</td>`;
+      }
+      body+=`<td class="sticky sT" style="font-size:10px;color:#888;z-index:5">${type}</td>`;
+      headers.forEach((d,di)=>{
+        const v=arr[di]||'';
+        let cls='';
+        if(v==='휴무') cls='att-hyu';
+        else if(v==='결근') cls='att-abs';
+        else if(v==='오후반차'||v==='조퇴') cls='att-half';
+        else if(ti===0&&v) cls='att-in';
+        else if(ti===1&&v) cls='att-out';
+        else if(ti===2&&Number(v)>8) cls='att-ot';
+        else if(ti===2&&v) cls='att-hr';
+        body+=`<td class="${cls}" data-wid="${w.id}" data-mo="${mo}" data-type="${['in','out','hr','note'][ti]}" data-idx="${di}" ondblclick="startCellEdit(this)">${v}</td>`;
+      });
+      if(ti===0) body+=`<td rowspan="4" class="sR-sum" data-summary="${w.id}" style="text-align:center;vertical-align:middle;border:1px solid #C5CAE9;padding:4px 6px">
+        <div style="font-size:10px;color:#7986CB;font-weight:600;margin-bottom:2px">출근일수</div>
+        <div style="font-size:14px;font-weight:800;color:#1565C0;line-height:1">${workDays}<span style="font-size:10px;font-weight:600"> 일</span></div>
+        <div style="border-top:1px solid #C5CAE9;margin:4px 0"></div>
+        <div style="font-size:10px;color:#7986CB;font-weight:600;margin-bottom:2px">총근무시간</div>
+        <div style="font-size:14px;font-weight:800;color:#2E7D32;line-height:1">${totalHours}<span style="font-size:10px;font-weight:600"> h</span></div>
+      </td><td rowspan="4" class="sR-edit" style="vertical-align:middle;padding:2px 4px"><button class="btn btn-blue btn-sm" onclick="openAttEdit('${w.id}',${mo})">편집</button></td>`;
+      body+='</tr>';
+    });
+  });
+
+  document.getElementById('attContainer').innerHTML=`
+    <div style="display:flex;gap:10px;margin-bottom:8px;font-size:11px;flex-wrap:wrap">
+      <span>총 <strong>${workers.length}</strong>명</span>
+      <span style="display:inline-flex;align-items:center;gap:3px"><span style="width:12px;height:12px;background:#ECEFF1;border-radius:3px;display:inline-block"></span>휴무</span>
+      <span style="display:inline-flex;align-items:center;gap:3px"><span style="width:12px;height:12px;background:#FFEBEE;border-radius:3px;display:inline-block"></span>결근</span>
+      <span style="display:inline-flex;align-items:center;gap:3px"><span style="width:12px;height:12px;background:#E8F5E9;border-radius:3px;display:inline-block"></span>야근(10h+)</span>
+      <span style="display:inline-flex;align-items:center;gap:3px"><span style="width:12px;height:12px;background:#FFF8E1;border-radius:3px;display:inline-block"></span>반차/조퇴</span>
+    </div>
+    <div class="att-wrap"><table class="att-tbl"><thead>${hdr}</thead><tbody>${body}</tbody></table></div>`;
+}
+
+// ══════════════════════════════════════════════════════════
+// BULK DATE ENTRY (click on date header)
+// ══════════════════════════════════════════════════════════
+let bulkState=null;
+
+function updateBulkHr(){
+  const hr=calcHours(document.getElementById('bIn').value,document.getElementById('bOut').value);
+  document.getElementById('bHr').value=hr!==''?hr:'';
+}
+
+function autoCalcModalHr(idx){
+  const tbl=document.getElementById('attEditTable');
+  if(!tbl) return;
+  const inInp=tbl.querySelector(`input[data-type="in"][data-idx="${idx}"]`);
+  const outInp=tbl.querySelector(`input[data-type="out"][data-idx="${idx}"]`);
+  const hrInp=tbl.querySelector(`input[data-type="hr"][data-idx="${idx}"]`);
+  if(inInp&&outInp&&hrInp){
+    const hr=calcHours(inInp.value,outInp.value);
+    if(hr!=='') hrInp.value=hr;
+  }
+}
+
+function openBulkAttModal(mo, dayIdx, dateStr, dayStr){
+  const isHol=(mo===11?HOL_IDX:getHolIdx(mo)).has(dayIdx);
+  bulkState={mo, dayIdx, dateStr, dayStr};
+  document.getElementById('bulkModalTitle').textContent=`${dateStr}(${dayStr}) · 전 인원 일괄 등록`;
+
+  if(isHol){
+    document.getElementById('bIn').value='휴무';
+    document.getElementById('bOut').value='';
+    document.getElementById('bHr').value='';
+    document.getElementById('bNote').value='';
+  } else {
+    document.getElementById('bIn').value='08:30';
+    document.getElementById('bOut').value='17:30';
+    document.getElementById('bHr').value='8';
+    document.getElementById('bNote').value='';
+  }
+  document.getElementById('bOverwrite').checked=true;
+
+  const cnt=getActiveForMonth(mo).length;
+  document.getElementById('bulkPreview').textContent=`대상: ${cnt}명`;
+  openModal('bulkAttModal');
+}
+
+// ══ 근무시간 자동 계산 ══
+// 휴식: 10:30~10:40, 15:00~15:10, 20:00~20:10
+// 점심: 12:20~13:00, 저녁: 17:30~18:00
+const BREAKS=[[10*60+30,10*60+40],[12*60+20,13*60],[15*60,15*60+10],[17*60+30,18*60],[20*60,20*60+10]];
+function calcHours(inTime,outTime){
+  if(!inTime||!outTime) return '';
+  if(inTime==='휴무'||outTime==='휴무'||inTime==='결근'||outTime==='결근') return '';
+  const pm=t=>{const m=t.match(/^(\d{1,2}):(\d{2})$/);return m?+m[1]*60+ +m[2]:NaN;};
+  const inM=pm(inTime),outM=pm(outTime);
+  if(isNaN(inM)||isNaN(outM)||outM<=inM) return '';
+  let w=outM-inM;
+  BREAKS.forEach(([bs,be])=>{ w-=Math.max(0,Math.min(outM,be)-Math.max(inM,bs)); });
+  const h=Math.round(w/60*10)/10;
+  return String(h%1===0?h:h); // keep decimal if needed
+}
+
+function updateSummaryCell(workerId,mo){
+  const cell=document.querySelector(`td[data-summary="${workerId}"]`);
+  if(!cell) return;
+  const att=getAtt(mo);
+  const entry=att.find(a=>a.workerId===workerId)||{in:Array(31).fill(''),hr:Array(31).fill('')};
+  const workDays=entry.in.filter(v=>v&&v!=='휴무'&&v!=='결근').length;
+  const totalHours=entry.hr.reduce((s,v)=>s+(Number(v)||0),0);
+  cell.innerHTML=`
+    <div style="font-size:10px;color:#7986CB;font-weight:600;margin-bottom:2px">출근일수</div>
+    <div style="font-size:14px;font-weight:800;color:#1565C0;line-height:1">${workDays}<span style="font-size:10px;font-weight:600"> 일</span></div>
+    <div style="border-top:1px solid #C5CAE9;margin:4px 0"></div>
+    <div style="font-size:10px;color:#7986CB;font-weight:600;margin-bottom:2px">총근무시간</div>
+    <div style="font-size:14px;font-weight:800;color:#2E7D32;line-height:1">${totalHours}<span style="font-size:10px;font-weight:600"> h</span></div>`;
+}
+
+function saveBulkAtt(){
+  const {mo, dayIdx}=bulkState;
+  const inVal=document.getElementById('bIn').value.trim();
+  const outVal=document.getElementById('bOut').value.trim();
+  const hrVal=document.getElementById('bHr').value.trim();
+  const noteVal=document.getElementById('bNote').value.trim();
+  const overwrite=document.getElementById('bOverwrite').checked;
+
+  const workers=getActiveForMonth(mo);
+  const att=getAtt(mo);
+
+  workers.forEach(w=>{
+    let entry=att.find(a=>a.workerId===w.id);
+    if(!entry){
+      entry={id:'a'+mo+'_'+Date.now()+'_'+w.id,workerId:w.id,
+        line:lineShort(w.line),company:w.company,name:w.name,
+        in:Array(31).fill(''),out:Array(31).fill(''),
+        hr:Array(31).fill(''),note:Array(31).fill('')};
+      att.push(entry);
+    }
+    if(overwrite||!entry.in[dayIdx]) entry.in[dayIdx]=inVal;
+    if(overwrite||!entry.out[dayIdx]) entry.out[dayIdx]=outVal;
+    if(overwrite||!entry.note[dayIdx]) entry.note[dayIdx]=noteVal;
+    // Auto-calc hours; fallback to hrVal if calc not possible
+    const autoHr=calcHours(entry.in[dayIdx],entry.out[dayIdx]);
+    if(overwrite||!entry.hr[dayIdx]) entry.hr[dayIdx]=autoHr!==''?autoHr:hrVal;
+  });
+
+  saveAtt(mo,att);
+  closeModal('bulkAttModal');
+  renderAtt();
+}
+
+// ══════════════════════════════════════════════════════════
+// INLINE CELL EDIT (double-click)
+// ══════════════════════════════════════════════════════════
+function cellCls(v, type){
+  if(v==='휴무') return 'att-hyu';
+  if(v==='결근') return 'att-abs';
+  if(v==='오후반차'||v==='조퇴') return 'att-half';
+  if(type==='in'&&v) return 'att-in';
+  if(type==='out'&&v) return 'att-out';
+  if(type==='hr'&&Number(v)>8) return 'att-ot';
+  if(type==='hr'&&v) return 'att-hr';
+  return '';
+}
+
+function startCellEdit(td){
+  if(td.querySelector('input')) return;
+  const prev=td.textContent.trim();
+  const type=td.dataset.type;
+  const idx=parseInt(td.dataset.idx);
+  const wid=td.dataset.wid;
+  const mo=parseInt(td.dataset.mo);
+
+  const inp=document.createElement('input');
+  inp.value=prev;
+  inp.style.cssText='width:100%;min-width:52px;border:none;outline:2px solid #1565C0;background:#E3F2FD;padding:2px 3px;font-size:11px;font-family:inherit;text-align:center;border-radius:3px;box-sizing:border-box';
+  td.textContent='';
+  td.appendChild(inp);
+  inp.focus();inp.select();
+
+  function commit(){
+    const val=inp.value.trim();
+    td.textContent=val;
+    td.className=cellCls(val,type);
+    // Update any rowspan-grouped fixed cells aren't lost - just update the data cell
+    saveCellValue(wid,mo,type,idx,val);
+  }
+  function cancel(){
+    td.textContent=prev;
+    td.className=cellCls(prev,type);
+  }
+  inp.addEventListener('blur',commit);
+  inp.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();inp.blur();}
+    if(e.key==='Escape'){inp.removeEventListener('blur',commit);cancel();}
+    if(e.key==='Tab'){
+      e.preventDefault();
+      inp.removeEventListener('blur',commit);
+      commit();
+      // Move to next cell
+      const nextTd=findNextCell(td,e.shiftKey?-1:1);
+      if(nextTd) startCellEdit(nextTd);
+    }
+  });
+}
+
+function findNextCell(td, dir){
+  // Find next editable sibling cell in same row, or next/prev row's first data cell
+  const row=td.parentElement;
+  const cells=[...row.querySelectorAll('td[data-type]')];
+  const curIdx=cells.indexOf(td);
+  const next=cells[curIdx+dir];
+  if(next) return next;
+  // Cross to adjacent row
+  const tbody=row.parentElement;
+  const rows=[...tbody.querySelectorAll('tr')];
+  const rowIdx=rows.indexOf(row);
+  const nextRow=rows[rowIdx+dir];
+  if(nextRow){
+    const nextCells=[...nextRow.querySelectorAll('td[data-type]')];
+    return dir>0?nextCells[0]:nextCells[nextCells.length-1];
+  }
+  return null;
+}
+
+function saveCellValue(workerId,mo,type,idx,val){
+  const att=getAtt(mo);
+  let entry=att.find(a=>a.workerId===workerId);
+  if(!entry){
+    const w=getMembers().find(m=>m.id===workerId);
+    if(!w) return;
+    entry={id:'a'+mo+'_'+Date.now(),workerId,line:lineShort(w.line),
+      company:w.company,name:w.name,
+      in:Array(31).fill(''),out:Array(31).fill(''),
+      hr:Array(31).fill(''),note:Array(31).fill('')};
+    att.push(entry);
+  }
+  entry[type][idx]=val;
+  // Auto-calc hours when in/out changes
+  if(type==='in'||type==='out'){
+    const autoHr=calcHours(entry.in[idx],entry.out[idx]);
+    if(autoHr!==''){
+      entry.hr[idx]=autoHr;
+      const hrCell=document.querySelector(`td[data-wid="${workerId}"][data-mo="${mo}"][data-type="hr"][data-idx="${idx}"]`);
+      if(hrCell){hrCell.textContent=autoHr;hrCell.className=Number(autoHr)>8?'att-ot':'att-hr';}
+    }
+  }
+  saveAtt(mo,att);
+  if(type==='in'||type==='hr') updateSummaryCell(workerId,mo);
+}
+
+// ══════════════════════════════════════════════════════════
+// RENDER: 검사원
+// ══════════════════════════════════════════════════════════
+function renderCerts(){
+  const members=getMembers();
+  const byId=Object.fromEntries(members.map(m=>[m.id,m]));
+  const byName=Object.fromEntries(members.map(m=>[m.name,m]));
+  const rows=[];
+
+  // ① 공정 적격성 인증서 (CERT_INFO_DATA, memberId 기준)
+  CERT_INFO_DATA.forEach(c=>{
+    const m=byId[c.memberId];
+    if(m) rows.push({sscNo:c.sscNo,name:m.name,line:m.line,dept:c.dept,pos:c.pos,qualification:c.qualification,year:c.year,note:''});
+  });
+
+  // ② 자격 인정 인증서 (CERTS_DATA, 이름 기준, 현재 인원만)
+  CERTS_DATA.forEach(c=>{
+    const m=byName[c[2]];
+    if(m) rows.push({sscNo:c[1],name:m.name,line:m.line,dept:c[3],pos:c[4],qualification:c[5],year:c[6],note:c[8]});
+  });
+
+  // ③ 사용자 추가 인증서 (getCerts, 이름 기준)
+  (getCerts()||[]).forEach(c=>{
+    const m=byName[c.name];
+    if(m) rows.push({sscNo:c.sscNo,name:m.name,line:m.line,dept:c.dept,pos:c.pos,qualification:c.qualification,year:c.year,note:c.note});
+  });
+
+  document.getElementById('certBody').innerHTML=rows.length===0
+    ?`<tr><td colspan="10" style="padding:30px;color:#bbb;text-align:center">등록된 인증서가 없습니다.</td></tr>`
+    :rows.map((r,i)=>`<tr>
+      <td>${i+1}</td>
+      <td style="font-family:monospace;font-size:11px">${r.sscNo}</td>
+      <td style="font-weight:700">${r.name}</td>
+      <td>${lineBadge(r.line)}</td>
+      <td>${r.dept}</td><td>${r.pos}</td>
+      <td><span style="background:#E3F2FD;color:#1565C0;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:700">${r.qualification}</span></td>
+      <td>${r.year||''}</td>
+      <td><span style="background:#E8F5E9;color:#2E7D32;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:700">재직</span></td>
+      <td style="font-size:11px;text-align:left;color:#666">${r.note}</td>
+    </tr>`).join('');
+}
+
+// ══════════════════════════════════════════════════════════
+// RENDER: 퇴사자
+// ══════════════════════════════════════════════════════════
+function renderRetired(){
+  const retired=getRetired();
+  document.getElementById('retiredBody').innerHTML=retired.length===0
+    ?`<tr><td colspan="12" style="padding:30px;color:#bbb;text-align:center">등록된 퇴사자가 없습니다.</td></tr>`
+    :retired.map((r,i)=>`<tr>
+      <td>${i+1}</td><td style="font-weight:700">${r.name}</td>
+      <td>${r.nationality||''}</td><td>${r.visa||''}</td>
+      <td>${r.company||''}</td><td>${lineBadge(r.line||'')}</td>
+      <td>${r.joinDate||''}</td><td>${r.retireDate||''}</td>
+      <td>${r.retireMonth||''}월</td><td>${r.phone||''}</td>
+      <td>${r.reason||''}</td>
+      <td style="font-size:11px;color:#555">${r.note||''}</td>
+    </tr>`).join('');
+}
+
+// ══════════════════════════════════════════════════════════
+// MODALS
+// ══════════════════════════════════════════════════════════
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+
+let memberModalForAtt=false;
+
+// ══ 편집 모달 내 사진 처리 ══
+let _modalPhotoChanged=false;
+let _modalPhotoDataUrl=null;
+
+function _loadModalPhoto(memberId){
+  _modalPhotoChanged=false;
+  _modalPhotoDataUrl=null;
+  _updateModalPhotoUI(memberId ? getPhoto(memberId) : '');
+}
+function _updateModalPhotoUI(src){
+  const img=document.getElementById('mPhotoImg');
+  const empty=document.getElementById('mPhotoEmptyIcon');
+  const delBtn=document.getElementById('mPhotoDelBtn');
+  if(src){ img.src=src; img.style.display='block'; empty.style.display='none'; delBtn.style.display=''; }
+  else { img.src=''; img.style.display='none'; empty.style.display=''; delBtn.style.display='none'; }
+}
+function _deleteModalPhoto(){
+  _modalPhotoChanged=true;
+  _modalPhotoDataUrl='';
+  _updateModalPhotoUI('');
+}
+function _handleModalPhotoFile(file){
+  if(!file||!file.type.startsWith('image/')) return;
+  compressImage(file, dataUrl=>{
+    _modalPhotoChanged=true;
+    _modalPhotoDataUrl=dataUrl;
+    _updateModalPhotoUI(dataUrl);
+  });
+}
+
+function openMemberModal(id=null, fromAtt=false){
+  memberModalForAtt=fromAtt;
+  document.getElementById('memberModalTitle').textContent=id?'인원 정보 편집':'신규 인원 등록';
+  document.getElementById('mId').value=id||'';
+  if(id){
+    const m=getMembers().find(x=>x.id===id);
+    if(!m) return;
+    document.getElementById('mName').value=m.name;
+    document.getElementById('mLine').value=m.line;
+    document.getElementById('mNat').value=m.nationality||'';
+    document.getElementById('mVisa').value=m.visa||'';
+    document.getElementById('mCo').value=m.company||'';
+    document.getElementById('mGender').value=m.gender||'여';
+    document.getElementById('mMarital').value=m.marital||'기혼';
+    document.getElementById('mDob').value=m.dob||'';
+    document.getElementById('mJoin').value=m.joinDate||'';
+    document.getElementById('mPhone').value=m.phone||'';
+    document.getElementById('mCard').value=m.card||'';
+    document.getElementById('mLoc').value=m.location||'고색동';
+    document.getElementById('mNote').value=m.note||'';
+  } else {
+    ['mName','mNat','mVisa','mCo','mDob','mPhone','mCard','mNote'].forEach(f=>document.getElementById(f).value='');
+    document.getElementById('mLoc').value='고색동';
+    document.getElementById('mGender').value='여';
+    document.getElementById('mMarital').value='기혼';
+    document.getElementById('mJoin').value=new Date().toISOString().slice(0,10);
+    document.getElementById('mLine').value='A LINE';
+  }
+  _loadModalPhoto(id);
+  openModal('memberModal');
+}
+
+function saveMember(){
+  const id=document.getElementById('mId').value;
+  const name=document.getElementById('mName').value.trim();
+  const line=document.getElementById('mLine').value;
+  const joinDate=document.getElementById('mJoin').value;
+  if(!name||!line||!joinDate){alert('이름, 라인, 입사일은 필수입니다.');return;}
+
+  const members=getMembers();
+  if(id){
+    // Edit existing
+    const idx=members.findIndex(m=>m.id===id);
+    if(idx>=0){
+      const old=members[idx];
+      members[idx]={...old,
+        name, line,
+        nationality:document.getElementById('mNat').value,
+        visa:document.getElementById('mVisa').value,
+        company:document.getElementById('mCo').value,
+        gender:document.getElementById('mGender').value,
+        marital:document.getElementById('mMarital').value,
+        dob:document.getElementById('mDob').value,
+        joinDate,
+        phone:document.getElementById('mPhone').value,
+        card:document.getElementById('mCard').value,
+        location:document.getElementById('mLoc').value||'고색동',
+        note:document.getElementById('mNote').value,
+      };
+      // If line changed, update att entries for all months
+      if(old.line!==line){
+        const shortLine=lineShort(line);
+        for(let mo=1;mo<=12;mo++){
+          const att=getAtt(mo);
+          let changed=false;
+          att.forEach(a=>{if(a.workerId===id){a.line=shortLine;changed=true;}});
+          if(changed) saveAtt(mo,att);
+        }
+      }
+    }
+  } else {
+    // New member
+    const jd=joinDate.split('-');
+    const jYear=parseInt(jd[0]),jMonth=parseInt(jd[1]);
+    const activeFrom=jYear<2026?1:jMonth;
+    const newMember={
+      id:newId(), num:members.length+1,
+      name, line,
+      nationality:document.getElementById('mNat').value,
+      visa:document.getElementById('mVisa').value,
+      company:document.getElementById('mCo').value,
+      gender:document.getElementById('mGender').value,
+      marital:document.getElementById('mMarital').value,
+      dob:document.getElementById('mDob').value,
+      age:'',
+      joinDate,
+      phone:document.getElementById('mPhone').value,
+      card:document.getElementById('mCard').value,
+      location:document.getElementById('mLoc').value||'고색동',
+      note:document.getElementById('mNote').value,
+      activeFrom, activeTo:null, status:'active'
+    };
+    members.push(newMember);
+    // Create empty att entries for activeFrom..current month
+    saveMembers(members);
+    for(let mo=activeFrom;mo<=11;mo++) ensureAttEntry(mo,newMember);
+    saveMembers(members);
+  }
+  saveMembers(members);
+  // 사진 변경 적용
+  if(_modalPhotoChanged){
+    const pid=id||(members.length?members[members.length-1].id:null);
+    if(pid){
+      if(_modalPhotoDataUrl) setPhoto(pid,_modalPhotoDataUrl);
+      else delPhoto(pid);
+    }
+    _modalPhotoChanged=false;
+    _modalPhotoDataUrl=null;
+  }
+  closeModal('memberModal');
+  renderAll();
+}
+
+// ══ 검사자 등록 ══
+function openCertModal(){
+  document.getElementById('certSscNo').value='';
+  document.getElementById('certName').value='';
+  document.getElementById('certDept').value='생산조립';
+  document.getElementById('certPos').value='사원';
+  document.getElementById('certQual').value='';
+  document.getElementById('certYear').value=new Date().getFullYear();
+  document.getElementById('certNote').value='';
+  openModal('certModal');
+}
+function saveCert(){
+  const sscNo=document.getElementById('certSscNo').value.trim();
+  const name=document.getElementById('certName').value.trim();
+  const qual=document.getElementById('certQual').value.trim();
+  if(!sscNo||!name||!qual){alert('인증번호, 성명, 자격종목은 필수입니다.');return;}
+  let certs=getCerts()||[];
+  const num=certs.length>0?Math.max(...certs.map(c=>c.num))+1:1;
+  certs.push({num,sscNo,name,
+    dept:document.getElementById('certDept').value.trim()||'생산조립',
+    pos:document.getElementById('certPos').value.trim()||'사원',
+    qualification:qual,
+    year:parseInt(document.getElementById('certYear').value)||new Date().getFullYear(),
+    status:'재직',
+    note:document.getElementById('certNote').value.trim()
+  });
+  saveCerts(certs);
+  closeModal('certModal');
+  renderCerts();
+}
+
+// ══ 퇴사자 등록 ══
+function openRetireModal(){
+  // Populate worker select
+  const sel=document.getElementById('rWorker');
+  const active=getMembers().filter(m=>m.activeTo===null);
+  sel.innerHTML=`<option value="">-- 퇴사자 선택 --</option>`+
+    active.map(m=>`<option value="${m.id}">${m.name} (${m.line})</option>`).join('');
+  document.getElementById('rDate').value=new Date().toISOString().slice(0,10);
+  document.getElementById('rMonth').value='11';
+  document.getElementById('rReason').value='';
+  document.getElementById('rNote').value='';
+  openModal('retireModal');
+}
+
+function openRetireModalFor(memberId){
+  openRetireModal();
+  document.getElementById('rWorker').value=memberId;
+}
+
+function saveRetire(){
+  const wid=document.getElementById('rWorker').value;
+  if(!wid){alert('퇴사자를 선택하세요.');return;}
+  const retireDate=document.getElementById('rDate').value;
+  const retireMonth=parseInt(document.getElementById('rMonth').value);
+  if(!retireDate){alert('퇴사일을 입력하세요.');return;}
+
+  const members=getMembers();
+  const idx=members.findIndex(m=>m.id===wid);
+  if(idx<0) return;
+  const m=members[idx];
+  members[idx]={...m, activeTo:retireMonth, status:'active'};
+  saveMembers(members);
+
+  const retired=getRetired();
+  retired.push({
+    id:wid, name:m.name, nationality:m.nationality, visa:m.visa,
+    company:m.company, line:m.line, joinDate:m.joinDate,
+    retireDate, retireMonth, phone:m.phone,
+    reason:document.getElementById('rReason').value,
+    note:document.getElementById('rNote').value
+  });
+  saveRetired(retired);
+  closeModal('retireModal');
+  renderAll();
+  alert(`${m.name}님 퇴사 처리 완료.\n${retireMonth}월까지 근태현황에 표시되며, ${retireMonth+1}월부터 제외됩니다.`);
+}
+
+// ══ 근태 편집 ══
+function openAttEdit(workerId, mo){
+  const members=getMembers();
+  const w=members.find(m=>m.id===workerId);
+  if(!w) return;
+  const att=getAtt(mo);
+  const wa=att.find(a=>a.workerId===workerId)||{in:Array(31).fill(''),out:Array(31).fill(''),hr:Array(31).fill(''),note:Array(31).fill('')};
+  const headers=mo===11?NOV_DAYS:getDayHeaders(mo);
+  const holIdx=mo===11?HOL_IDX:getHolIdx(mo);
+
+  attEditState={workerId,mo};
+  document.getElementById('attModalTitle').textContent=`${w.name} 근태 편집 - ${mo}월`;
+
+  let tbl=`<thead><tr>
+    <th>날짜</th><th>요일</th><th style="min-width:70px">출근</th><th style="min-width:70px">퇴근</th>
+    <th style="min-width:50px">시간</th><th style="min-width:80px">사유</th>
+  </tr></thead><tbody>`;
+  headers.forEach((d,i)=>{
+    const isHol=holIdx.has(i);
+    const cls=isHol?'class="hol-row"':'';
+    tbl+=`<tr ${cls}>
+      <td style="font-weight:600">${d[0]}</td>
+      <td style="color:${isHol?'#C62828':'#555'}">${d[1]}</td>
+      <td><input data-type="in" data-idx="${i}" value="${wa.in[i]||''}" oninput="autoCalcModalHr(${i})"></td>
+      <td><input data-type="out" data-idx="${i}" value="${wa.out[i]||''}" oninput="autoCalcModalHr(${i})"></td>
+      <td><input data-type="hr" data-idx="${i}" value="${wa.hr[i]||''}" style="background:#FAFFFE"></td>
+      <td><input data-type="note" data-idx="${i}" value="${wa.note[i]||''}"></td>
+    </tr>`;
+  });
+  tbl+='</tbody>';
+  document.getElementById('attEditTable').innerHTML=tbl;
+  openModal('attModal');
+}
+
+function saveAttEdit(){
+  if(!attEditState) return;
+  const {workerId,mo}=attEditState;
+  const att=getAtt(mo);
+  let entry=att.find(a=>a.workerId===workerId);
+  if(!entry){
+    const w=getMembers().find(m=>m.id===workerId);
+    entry={id:'a'+mo+'_'+Date.now(),workerId,line:lineShort(w.line),company:w.company,name:w.name,
+      in:Array(31).fill(''),out:Array(31).fill(''),hr:Array(31).fill(''),note:Array(31).fill('')};
+    att.push(entry);
+  }
+  document.querySelectorAll('#attEditTable input').forEach(inp=>{
+    const type=inp.dataset.type;
+    const idx=parseInt(inp.dataset.idx);
+    entry[type][idx]=inp.value.trim();
+  });
+  saveAtt(mo,att);
+  closeModal('attModal');
+  renderAtt();
+}
+
+// ══════════════════════════════════════════════════════════
+// NAV
+// ══════════════════════════════════════════════════════════
+function showTab(idx){
+  document.querySelectorAll('.nav-tab').forEach((t,i)=>t.classList.toggle('active',i===idx));
+  document.querySelectorAll('.view').forEach((v,i)=>v.classList.toggle('active',i===idx));
+  if(idx===0) renderMembers();
+  else if(idx===1) renderLines();
+  else if(idx===2) renderAtt();
+  else if(idx===3) renderCerts();
+  else if(idx===4) renderRetired();
+  else if(idx===5) renderOrgChart();
+}
+
+function renderAll(){
+  renderMembers();
+  renderLines();
+  const curTab=document.querySelector('.nav-tab.active');
+  if(curTab){
+    const idx=[...document.querySelectorAll('.nav-tab')].indexOf(curTab);
+    if(idx===2) renderAtt();
+    else if(idx===4) renderRetired();
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+// PHOTO
+// ══════════════════════════════════════════════════════════
+const PHOTO_W=430, PHOTO_H=430; // ~15cm @ 72dpi ≈ 425px
+
+function getPhoto(memberId){ return localStorage.getItem('member_photo_'+memberId)||''; }
+function setPhoto(memberId,dataUrl){ localStorage.setItem('member_photo_'+memberId,dataUrl); }
+function delPhoto(memberId){ localStorage.removeItem('member_photo_'+memberId); }
+
+function photoThumb(memberId){
+  const src=getPhoto(memberId);
+  if(!src) return `<button class="btn btn-blue btn-sm" onclick="openPhotoModal('${memberId}')">+ 사진</button>`;
+  return `<img src="${src}" style="width:46px;height:46px;object-fit:cover;border-radius:4px;cursor:pointer;border:1px solid #ddd" onclick="openPhotoViewer('${memberId}')" title="클릭하여 사진 보기">`;
+}
+
+function openPhotoViewer(memberId){
+  const src=getPhoto(memberId);
+  if(!src) return;
+  document.getElementById('photoViewImg').src=src;
+  openModal('photoViewModal');
+}
+function closePhotoViewer(){ closeModal('photoViewModal'); }
+
+let _photoMemberId=null;
+
+function openPhotoModal(memberId){
+  _photoMemberId=memberId;
+  const src=getPhoto(memberId);
+  const preview=document.getElementById('photoPreview');
+  preview.src=src||'';
+  preview.style.display=src?'block':'none';
+  document.getElementById('photoPasteZone').style.display=src?'none':'flex';
+  document.getElementById('photoDelBtn').style.display=src?'inline-block':'none';
+  openModal('photoModal');
+  setTimeout(()=>{ document.getElementById('photoPasteZone').focus(); }, 150);
+}
+
+function closePhotoModal(){ closeModal('photoModal'); _photoMemberId=null; }
+
+function compressImage(file, cb){
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const img=new Image();
+    img.onload=()=>{
+      const canvas=document.createElement('canvas');
+      canvas.width=PHOTO_W; canvas.height=PHOTO_H;
+      const ctx=canvas.getContext('2d');
+      // cover-fit: crop center
+      const srcRatio=img.width/img.height;
+      const dstRatio=PHOTO_W/PHOTO_H;
+      let sx=0,sy=0,sw=img.width,sh=img.height;
+      if(srcRatio>dstRatio){ sw=img.height*dstRatio; sx=(img.width-sw)/2; }
+      else { sh=img.width/dstRatio; sy=(img.height-sh)/2; }
+      ctx.drawImage(img,sx,sy,sw,sh,0,0,PHOTO_W,PHOTO_H);
+      cb(canvas.toDataURL('image/jpeg',0.75));
+    };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function handlePhotoFile(file){
+  if(!file||!file.type.startsWith('image/')) return;
+  compressImage(file, dataUrl=>{
+    document.getElementById('photoPreview').src=dataUrl;
+    document.getElementById('photoPreview').style.display='block';
+    document.getElementById('photoPasteZone').style.display='none';
+  });
+}
+
+document.addEventListener('DOMContentLoaded',function(){
+  const pfi=document.getElementById('photoFileInput');
+  if(pfi) pfi.addEventListener('change',function(){
+    if(this.files[0]) handlePhotoFile(this.files[0]);
+  });
+});
+
+function handleModalPaste(e){
+  e.preventDefault();
+  e.stopPropagation();
+  const cd=e.clipboardData;
+  if(!cd) return;
+  let file=null;
+  if(cd.items){ for(let i=0;i<cd.items.length;i++){ if(cd.items[i].type.startsWith('image/')){file=cd.items[i].getAsFile();break;} } }
+  if(!file && cd.files && cd.files.length>0 && cd.files[0].type.startsWith('image/')) file=cd.files[0];
+  if(file) handlePhotoFile(file);
+  // paste 후 다시 포커스 유지
+  setTimeout(()=>{ document.getElementById('photoPasteZone').focus(); }, 50);
+}
+// ESC 키로 모달 닫기
+document.addEventListener('keydown', function(e){
+  if(e.key!=='Escape') return;
+  if(document.getElementById('photoViewModal').classList.contains('open')){ closePhotoViewer(); return; }
+  if(document.getElementById('photoModal').classList.contains('open')){ closePhotoModal(); return; }
+});
+
+// 포커스가 iframe에 있을 때 fallback
+document.addEventListener('paste', function(e){
+  if(!document.getElementById('photoModal').classList.contains('open')) return;
+  handleModalPaste(e);
+});
+
+function savePhoto(){
+  if(!_photoMemberId) return;
+  const preview=document.getElementById('photoPreview');
+  if(preview.src && preview.style.display!=='none' && preview.src.startsWith('data:')){
+    setPhoto(_photoMemberId, preview.src);
+  }
+  closePhotoModal();
+  renderMembers();
+}
+
+function deletePhoto(){
+  if(!_photoMemberId) return;
+  if(!confirm('사진을 삭제하시겠습니까?')) return;
+  delPhoto(_photoMemberId);
+  document.getElementById('photoPreview').style.display='none';
+  document.getElementById('photoPasteZone').style.display='flex';
+  document.getElementById('photoDelBtn').style.display='none';
+  setTimeout(()=>{ document.getElementById('photoPasteZone').focus(); }, 50);
+  renderMembers();
+}
+
+// ══════════════════════════════════════════════════════════
+// ORG CHART
+// ══════════════════════════════════════════════════════════
+function renderOrgChart(){
+  const all = getMembers().filter(m => m.status !== 'retired_hidden');
+
+  const MGMT = {
+    leader:  '양춘향K',
+    deputy:  '김춘화D',
+    secAsst: '차향미S',
+    facility:'강영국J',
+    repair:  '박 철S',
+    boxMgr:  '박남수S',
+    jojangA: '김선화J',
+    jojangB: '윤지화S',
+    jojangD: '김연미J',
+  };
+  const EXCLUDE = new Set(['양춘향','김춘화','차향미','강영국','박철','박남수','김선화','윤지화','김연미']);
+
+  function workers(line){
+    return all.filter(m => m.line===line && !EXCLUDE.has(m.name));
+  }
+  const aW   = workers('A LINE');
+  const bW   = workers('B LINE');
+  const cW   = workers('C LINE');
+  const dW   = workers('D LINE');
+  const subW = all.filter(m => m.line==='검사/사무' && !EXCLUDE.has(m.name));
+
+  const mgmtCnt = [...EXCLUDE].filter(n => all.some(m=>m.name===n)).length;
+  const workerCnt = all.length - mgmtCnt;
+
+  function wList(arr){
+    if(!arr.length) return '<div style="color:#bbb;font-style:italic;font-size:11px">-</div>';
+    return arr.map((m,i)=>`<div>${i+1}. ${m.name}</div>`).join('');
+  }
+
+  // 4-cell connector row (horizontal bar + vertical drops)
+  const cxn4 = `<div class="oc-cxn-row" style="width:100%"><div class="oc-cxn-cell"></div><div class="oc-cxn-cell"></div><div class="oc-cxn-cell"></div><div class="oc-cxn-cell"></div></div>`;
+  // Helper: flex column, centered horizontally
+  const lc = c => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;padding:0 6px">${c}</div>`;
+
+  const html = `
+<div class="oc-wrap">
+  <!-- Header -->
+  <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:20px">
+    <div class="oc-to-box">TO : 46명</div>
+    <div class="oc-info">팀장 : 1명, 관리자 : 1명, 스텝 : 4명<br>반장,조장 : 5명, 작업자 ${workerCnt}명</div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;align-items:center;width:100%">
+
+    <!-- 팀장 -->
+    <div class="oc-node teal" style="min-width:170px">팀장 : ${MGMT.leader}</div>
+    <div class="oc-vl"></div>
+
+    <!-- 팀장 → 3자녀 connector: 반장(flex:5) | 사무보조(flex:1.3) | 설비담당(flex:1.6) -->
+    <div class="oc-cxn-row" style="width:100%">
+      <div class="oc-cxn-cell" style="flex:5"></div>
+      <div class="oc-cxn-cell" style="flex:1.3"></div>
+      <div class="oc-cxn-cell" style="flex:1.6"></div>
+    </div>
+
+    <!-- tier: 반장 열 | 사무보조 | 설비담당 -->
+    <div style="display:flex;width:100%;align-items:flex-start">
+
+      <!-- ── 반장 열 (전체 조직도 트리 포함) ── -->
+      <div style="flex:5;display:flex;flex-direction:column;align-items:center;min-width:0">
+        <div class="oc-node teal" style="min-width:170px">반장 : ${MGMT.deputy}</div>
+        <div class="oc-vl"></div>
+        ${cxn4}
+
+        <!-- 조장 tier -->
+        <div style="display:flex;width:100%;align-items:stretch">
+          ${lc(`<div class="oc-node jojang">조장 : ${MGMT.jojangA}</div>`)}
+          ${lc(`<div class="oc-node jojang">조장 : ${MGMT.jojangB}</div>`)}
+          ${lc(`<div style="width:2px;background:#333;flex:1;min-height:30px"></div>`)}
+          ${lc(`<div class="oc-node jojang">조장 : ${MGMT.jojangD}</div>`)}
+        </div>
+
+        ${cxn4}
+
+        <!-- LINE tier -->
+        <div style="display:flex;width:100%">
+          ${lc(`<div class="oc-node line-label">A - LINE<br>(인원 ${aW.length}명)</div>`)}
+          ${lc(`<div class="oc-node line-label">B - LINE<br>(인원 ${bW.length}명)</div>`)}
+          ${lc(`<div class="oc-node line-label">C – LINE${cW.length?'<br>(인원 '+cW.length+'명)':''}</div>`)}
+          ${lc(`<div class="oc-node line-label">D – LINE${subW.length?', SUB '+subW.length+'명':''}<br>(인원 ${dW.length+subW.length}명)</div>`)}
+        </div>
+
+        ${cxn4}
+
+        <!-- Worker tier -->
+        <div style="display:flex;width:100%;align-items:flex-start">
+          ${lc(`<div class="oc-worker-box">${wList(aW)}</div>`)}
+          ${lc(`<div class="oc-worker-box">${wList(bW)}</div>`)}
+          ${lc(`<div class="oc-worker-box">${wList(cW)}</div>`)}
+          ${lc(`<div style="display:flex;gap:6px;align-items:flex-start"><div class="oc-worker-box">${wList(dW)}</div>${subW.length?`<div class="oc-worker-box">${wList(subW)}</div>`:''}</div>`)}
+        </div>
+      </div>
+
+      <!-- 사무보조 -->
+      <div style="flex:1.3;display:flex;flex-direction:column;align-items:center;padding:0 6px">
+        <div class="oc-node staff" style="min-width:150px">사무보조 : ${MGMT.secAsst}</div>
+      </div>
+
+      <!-- 설비담당 그룹 -->
+      <div style="flex:1.6;display:flex;flex-direction:column;align-items:center;padding:0 6px">
+        <div class="oc-node staff">설비담당 : ${MGMT.facility}<br>수리담당 : ${MGMT.repair}<br>박스담당 : ${MGMT.boxMgr}</div>
+      </div>
+
+    </div>
+  </div>
+
+  <div style="margin-top:20px;text-align:right;font-size:11px;color:#999;font-weight:600">SHINSUNG AUTOTECH &nbsp;|&nbsp; 조립팀 조직도</div>
+</div>`;
+
+  document.getElementById('orgChartWrap').innerHTML = html;
+}
+
+// ══════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════
+initData();
+renderMembers();
+renderCerts();
+</script>
+
+<!-- ══ 사진 보기 모달 ══ -->
+<div class="modal-bg" id="photoViewModal" onclick="closePhotoViewer()" style="align-items:center;justify-content:center">
+  <div onclick="event.stopPropagation()" style="position:relative;max-width:90vw;max-height:90vh">
+    <img id="photoViewImg" style="max-width:90vw;max-height:85vh;border-radius:10px;display:block;box-shadow:0 8px 32px rgba(0,0,0,.5)">
+    <button onclick="closePhotoViewer()" style="position:absolute;top:-14px;right:-14px;width:30px;height:30px;border-radius:50%;border:none;background:#fff;font-size:16px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);line-height:1">✕</button>
+    <div style="text-align:center;margin-top:8px;color:#fff;font-size:12px;opacity:.8">ESC 또는 바깥 클릭으로 닫기</div>
+  </div>
+</div>
+
+<!-- ══ 사진 모달 ══ -->
+<div class="modal-bg" id="photoModal">
+  <div class="modal" style="max-width:420px;width:95%">
+    <div class="modal-hdr">
+      <span class="modal-title">사진 등록</span>
+      <button class="modal-close" onclick="closePhotoModal()">✕</button>
+    </div>
+    <div style="padding:16px;display:flex;flex-direction:column;align-items:center;gap:10px">
+      <!-- paste 존: contenteditable이어야 paste 이벤트가 확실히 발생 -->
+      <div id="photoPasteZone" contenteditable="true"
+           style="width:280px;height:220px;border:2px dashed #ccc;border-radius:8px;
+                  display:flex;flex-direction:column;align-items:center;justify-content:center;
+                  color:#aaa;font-size:13px;gap:8px;cursor:default;outline:none;
+                  user-select:none;overflow:hidden"
+           onpaste="handleModalPaste(event)"
+           oninput="this.innerHTML=''"
+           ondragover="event.preventDefault();this.style.borderColor='#1565C0'"
+           ondragleave="this.style.borderColor='#ccc'"
+           ondrop="event.preventDefault();this.style.borderColor='#ccc';var f=event.dataTransfer.files[0];if(f&&f.type.startsWith('image/'))handlePhotoFile(f)">
+        <div style="font-size:36px;pointer-events:none">📋</div>
+        <div style="pointer-events:none;font-weight:600;color:#888">여기를 클릭 후 Ctrl+V</div>
+        <div style="pointer-events:none;font-size:11px">또는 이미지를 드래그해서 놓기</div>
+      </div>
+      <img id="photoPreview" style="display:none;width:280px;height:220px;object-fit:cover;border-radius:8px;border:1px solid #ddd">
+      <div style="display:flex;gap:8px;width:280px">
+        <button class="btn btn-blue" style="flex:1" onclick="document.getElementById('photoFileInput').click()">📁 파일 선택</button>
+        <button class="btn" id="photoDelBtn" style="display:none;background:#ef5350;color:#fff" onclick="deletePhoto()">삭제</button>
+      </div>
+      <input type="file" id="photoFileInput" accept="image/*" style="display:none">
+      <div style="display:flex;gap:8px;width:100%;justify-content:flex-end">
+        <button class="btn" onclick="closePhotoModal()">취소</button>
+        <button class="btn btn-blue" onclick="savePhoto()">저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

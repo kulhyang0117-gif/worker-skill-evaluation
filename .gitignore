@@ -1,0 +1,18 @@
+# 임시 데이터 파일
+_tmp_*.txt
+작업자별_종합평가현황.txt
+
+# Excel / 원본 자료 (웹 미사용)
+*.xlsx
+*.xls
+
+# 스크린샷
+스크린샷*.png
+
+# 로컬 설정
+.claude/
+
+# Node
+node_modules/
+.env
+.env.local

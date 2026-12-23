@@ -1,0 +1,2794 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>작업자 숙련도 평가 대시보드</title>
+<style>
+/* ── CSS VARIABLES ── */
+:root{
+  --navy:#3B5679;
+  --navy-dark:#2A3F5A;
+  --navy-mid:#5A7A9E;
+  --accent:#C0392B;
+  --accent-dark:#A93226;
+  --bg:#F2F5FA;
+  --surface:#fff;
+  --border:#D9E3EF;
+  --text:#2D3748;
+  --text-muted:#6B7E97;
+  --text-light:#9AAEC1;
+  --shadow:0 1px 8px rgba(59,86,121,.08);
+  --shadow-md:0 4px 16px rgba(59,86,121,.14);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+/* ── HEADER ── */
+.header{background:var(--navy);color:#fff;padding:0 20px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 2px 10px rgba(42,63,90,.2)}
+.header h1{font-size:17px;font-weight:700;letter-spacing:-.3px}
+.header-sub{font-size:12px;opacity:.65;color:#B8CCDF}
+
+/* ── NAV TABS ── */
+.nav-tabs{background:#fff;display:flex;border-bottom:2px solid var(--border);position:sticky;top:56px;z-index:99;box-shadow:0 2px 4px rgba(0,0,0,.06)}
+.nav-tab{flex:1;padding:12px 6px;text-align:center;font-size:12px;font-weight:600;color:#888;cursor:pointer;border-bottom:3px solid transparent;transition:.2s;user-select:none}
+.nav-tab.active{color:var(--navy);border-bottom-color:var(--navy)}
+.nav-tab:hover:not(.active){background:#F8FAFC;color:var(--navy)}
+
+/* ── VIEWS ── */
+.view{display:none;padding:16px;width:100%;box-sizing:border-box}
+.view.active{display:block}
+
+/* ── CARDS ── */
+.card{background:var(--surface);border-radius:12px;box-shadow:var(--shadow);margin-bottom:14px;overflow:hidden;border:1px solid var(--border)}
+.card-header{background:#EBF0F8;color:var(--navy);padding:12px 16px;display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--border)}
+.card-header h2{font-size:15px;font-weight:700}
+.card-body{padding:16px}
+
+/* ── STAT CARDS ── */
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+@media(max-width:600px){.stat-row{grid-template-columns:repeat(2,1fr)}}
+.stat-card{background:var(--surface);border-radius:12px;padding:16px 12px;text-align:center;box-shadow:var(--shadow);border:1px solid var(--border)}
+.stat-num{font-size:26px;font-weight:800;color:var(--accent)}
+.stat-label{font-size:11px;color:var(--text-muted);margin-top:3px}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:9px 18px;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+.btn-primary{background:var(--navy);color:#fff}
+.btn-primary:hover{background:var(--navy-dark)}
+.btn-success{background:#27AE60;color:#fff}
+.btn-success:hover{background:#1E8449}
+.btn-outline{background:var(--surface);color:var(--navy);border:2px solid var(--navy)}
+.btn-outline:hover{background:#F1F5F9}
+.btn-gray{background:#95A5A6;color:#fff}
+.btn-sm{padding:5px 12px;font-size:12px}
+.btn-block{width:100%;justify-content:center;margin-top:8px}
+
+/* ── FORM ── */
+.form-group{margin-bottom:14px}
+.form-label{display:block;font-size:13px;font-weight:600;color:#444;margin-bottom:5px}
+.form-control{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;outline:none;transition:.15s;background:#fff}
+.form-control:focus{border-color:var(--navy-mid);box-shadow:0 0 0 3px rgba(30,41,59,.1)}
+select.form-control{cursor:pointer}
+
+/* ── PROGRESS BARS ── */
+.eval-item{padding:14px 16px;border-bottom:1px solid #F0F0F0;display:flex;align-items:center;gap:12px;cursor:pointer;transition:.15s}
+.eval-item:hover{background:#F8FAFC}
+.eval-item:last-child{border-bottom:none}
+.eval-info{flex:1;min-width:0}
+.eval-title{font-size:14px;font-weight:600;color:#222;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eval-meta{font-size:12px;color:#888;margin-top:3px}
+.eval-progress-wrap{flex:0 0 140px}
+.progress-bar-bg{background:#E8E8E8;border-radius:20px;height:28px;overflow:hidden;position:relative}
+.progress-bar-fill{height:100%;border-radius:20px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700;transition:width .4s}
+.bar-green{background:#27AE60}
+.bar-gray{background:#BDC3C7}
+.bar-yellow{background:#E67E22}
+.eval-status{font-size:11px;font-weight:700;padding:3px 10px;border-radius:12px;white-space:nowrap}
+.status-done{background:#D5F5E3;color:#1E8449}
+.status-pend{background:#FEF3C7;color:#92400E}
+
+/* ── BADGE ── */
+.badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:11px;font-weight:700}
+.badge-pass{background:#D1FAE5;color:#065F46}
+.badge-fail{background:#FEE2E2;color:#991B1B}
+.badge-pend{background:#EFF6FF;color:#1E40AF}
+
+/* ── CHECKLIST SCORING ── */
+.score-section{margin-bottom:18px;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.score-section-header{background:#F8FAFC;padding:10px 14px;font-size:14px;font-weight:700;color:#333;display:flex;justify-content:space-between;align-items:center}
+.score-section-pts{font-size:12px;color:#888}
+.score-row{display:flex;align-items:center;padding:10px 14px;border-top:1px solid #F0F0F0;gap:10px}
+.score-row-name{flex:1;font-size:13px;color:#444}
+.score-row-desc{font-size:11px;color:#999;display:block;margin-top:2px}
+.score-input-wrap{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.score-input{width:55px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;text-align:center;font-size:14px;font-weight:700}
+.score-max{font-size:12px;color:#999}
+.score-slider{width:90px;accent-color:var(--accent)}
+
+/* ── QUIZ ── */
+.question-block{margin-bottom:20px;padding:14px;background:#F8FAFC;border-radius:10px;border-left:4px solid var(--navy)}
+.question-num{font-size:11px;font-weight:700;color:var(--navy-mid);margin-bottom:4px}
+.question-text{font-size:14px;font-weight:600;color:#222;margin-bottom:10px;line-height:1.5}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+@media(max-width:500px){.options{grid-template-columns:1fr}}
+.option-btn{padding:9px 12px;border:2px solid var(--border);border-radius:8px;background:#fff;text-align:left;font-size:13px;cursor:pointer;transition:.15s;font-family:inherit;line-height:1.4}
+.option-btn:hover{border-color:var(--navy-mid);background:#F1F5F9}
+.option-btn.selected{border-color:var(--navy);background:#EFF6FF;font-weight:700;color:var(--navy)}
+.option-btn.correct{border-color:#27AE60;background:#D5F5E3;color:#1E8449;font-weight:700}
+.option-btn.wrong{border-color:#E74C3C;background:#FEE2E2;color:#991B1B}
+
+/* ── RESULT ── */
+.result-circle{width:120px;height:120px;border-radius:50%;margin:0 auto 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:28px;font-weight:900;border:6px solid}
+.result-pass{border-color:#27AE60;color:#27AE60;background:#D5F5E3}
+.result-fail{border-color:var(--accent);color:var(--accent);background:#FEE2E2}
+.result-score-label{font-size:12px;font-weight:400}
+
+/* ── LINE MATRIX ── */
+.matrix-wrap{overflow-x:auto;overflow-y:clip;-webkit-overflow-scrolling:touch}
+.matrix-table{border-collapse:collapse;white-space:nowrap;width:100%}
+.matrix-table th,.matrix-table td{border:1px solid #DDD;padding:7px 10px;text-align:center;font-size:12px;min-width:70px}
+.matrix-table th{background:#4A6C94;color:#fff;font-weight:700;position:sticky;top:56px;z-index:10}
+.matrix-table th.worker-col{background:#2F4A6A;min-width:90px;text-align:left;position:sticky;left:0;z-index:20}
+.matrix-table td.worker-name{background:#F4F7FB;font-weight:700;text-align:left;position:sticky;left:0;border-right:2px solid #A8BDD4;min-width:90px}
+.matrix-table tr:nth-child(even) td{background:#FAFBFD}
+.matrix-table tr:nth-child(even) td.worker-name{background:#EDF1F8}
+.dot-cell{display:flex;justify-content:center;gap:2px;align-items:center}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block}
+.dot-green{background:#22C55E}
+.dot-yellow{background:#F59E0B}
+.dot-red{background:#EF4444}
+.dot-gray{background:#CBD5E1}
+
+/* ── LEGEND ── */
+.legend-table{border-collapse:collapse;width:100%;font-size:12px;margin-top:12px}
+.legend-table th,.legend-table td{border:1px solid var(--border);padding:7px 10px;text-align:center}
+.legend-table th{background:#F8FAFC;font-weight:700}
+.legend-dot-wrap{display:flex;justify-content:center;gap:3px}
+
+/* ── FILTER TABS ── */
+.filter-tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.filter-tab{padding:6px 16px;border-radius:20px;border:1.5px solid var(--border);background:#fff;font-size:12px;font-weight:600;color:var(--text-muted);cursor:pointer;transition:.15s}
+.filter-tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.filter-tab:hover:not(.active){background:#F1F5F9;border-color:var(--navy-mid);color:var(--navy)}
+
+/* ── BACK BTN ── */
+.back-btn{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:14px;cursor:pointer;padding:5px 10px;border-radius:6px}
+.back-btn:hover{background:rgba(255,255,255,.22)}
+
+/* ── PAGINATION ── */
+.pagination{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:12px}
+.page-btn{width:32px;height:32px;border-radius:8px;border:1px solid var(--border);background:#fff;font-size:13px;cursor:pointer;font-weight:600;color:var(--text-muted);transition:.15s}
+.page-btn:hover{background:#F1F5F9;border-color:var(--navy-mid)}
+.page-btn.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+
+/* ── TOTAL SCORE BAR ── */
+.total-score-bar{margin:12px 0;padding:12px 16px;background:#F8FAFC;border-radius:10px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.total-score-num{font-size:22px;font-weight:900;color:var(--accent)}
+
+/* ── MISC ── */
+.text-center{text-align:center}
+.mt-8{margin-top:8px}
+.mt-12{margin-top:12px}
+.mb-12{margin-bottom:12px}
+.flex{display:flex}
+.flex-between{display:flex;justify-content:space-between;align-items:center}
+.gap-8{gap:8px}
+.empty-msg{text-align:center;padding:40px 20px;color:#AAA;font-size:14px}
+.divider{height:1px;background:var(--border);margin:12px 0}
+.section-title{font-size:14px;font-weight:700;color:var(--navy);margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid #E2E8F0}
+
+/* ── HAMBURGER ── */
+.hamburger-btn{display:none;align-items:center;justify-content:center;background:none;border:none;color:#fff;font-size:24px;cursor:pointer;padding:4px 8px;line-height:1;flex-shrink:0}
+
+/* ── SIDEBAR OVERLAY ── */
+.sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:290}
+.sidebar-overlay.open{display:block}
+
+/* ── BOTTOM NAV ── */
+.m-bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);z-index:299;box-shadow:0 -2px 8px rgba(0,0,0,.08)}
+.m-bottom-nav-scroll{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.m-bottom-nav-scroll::-webkit-scrollbar{display:none}
+.m-nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 4px;border:none;background:none;cursor:pointer;color:var(--text-light);font-size:10px;font-weight:700;white-space:nowrap;transition:color .15s;font-family:inherit;min-width:50px}
+.m-nav-item.active{color:var(--navy)}
+.m-nav-item .mni{font-size:20px;line-height:1}
+
+/* ── MOBILE MODE ── */
+body.view-mobile .hamburger-btn{display:flex}
+body.view-mobile .header-sub{display:none}
+body.view-mobile .header{height:52px}
+body.view-mobile .sidebar{transform:translateX(-210px);position:fixed;top:52px;left:0;height:calc(100vh - 52px);width:220px !important;z-index:295;transition:transform .25s cubic-bezier(.4,0,.2,1);box-shadow:none}
+body.view-mobile .sidebar.drawer-open{transform:translateX(0);box-shadow:4px 0 24px rgba(0,0,0,.3)}
+body.view-mobile .sidebar .nav-txt{display:inline !important}
+body.view-mobile .sidebar-collapse-btn{display:none}
+body.view-mobile .layout{min-height:calc(100vh - 52px)}
+body.view-mobile .main-content{padding-bottom:70px}
+body.view-mobile .m-bottom-nav{display:block}
+body.view-mobile .sidebar-overlay{display:block}
+body.view-mobile .view{padding:10px}
+body.view-mobile .stat-row{grid-template-columns:repeat(2,1fr)}
+body.view-mobile .eval-progress-wrap{flex:0 0 100px}
+body.view-mobile .matrix-wrap{overflow-x:auto;overflow-y:clip;-webkit-overflow-scrolling:touch}
+body.view-mobile .matrix-table th{top:52px}
+
+@media(max-width:768px){
+  .hamburger-btn{display:flex}
+  .header-sub{display:none}
+  .header{height:52px}
+  .sidebar{transform:translateX(-210px);position:fixed;top:52px;left:0;height:calc(100vh - 52px);width:220px !important;z-index:295;transition:transform .25s cubic-bezier(.4,0,.2,1);box-shadow:none}
+  .sidebar.drawer-open{transform:translateX(0);box-shadow:4px 0 24px rgba(0,0,0,.3)}
+  .sidebar .nav-txt{display:inline !important}
+  .sidebar-collapse-btn{display:none}
+  .layout{min-height:calc(100vh - 52px)}
+  .main-content{padding-bottom:70px}
+  .m-bottom-nav{display:block}
+  .view{padding:10px}
+  .stat-row{grid-template-columns:repeat(2,1fr)}
+  .eval-progress-wrap{flex:0 0 100px}
+  .matrix-wrap{overflow-x:auto;overflow-y:clip;-webkit-overflow-scrolling:touch}
+  .matrix-table th{top:52px}
+}
+
+/* ── EVAL FORM HEADER ── */
+.eval-form-meta{padding:12px 16px;background:#F8FAFC;border-bottom:1px solid var(--border);font-size:13px;color:#555;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.eval-meta-label{font-weight:700;color:var(--navy-mid)}
+
+/* ── NOTICE ── */
+.notice{background:#EFF6FF;border-left:4px solid #3B82F6;padding:10px 14px;border-radius:0 8px 8px 0;font-size:13px;color:#1E40AF;margin-bottom:14px}
+
+/* ── LAYOUT / SIDEBAR ── */
+.layout{display:flex;min-height:calc(100vh - 56px);align-items:flex-start}
+.sidebar{width:195px;background:#2F4A6A;flex-shrink:0;display:flex;flex-direction:column;padding:12px 8px;gap:2px;box-shadow:2px 0 12px rgba(42,63,90,.18);position:sticky;top:56px;height:calc(100vh - 56px);overflow-y:auto;transition:width .2s;z-index:50}
+.sidebar.collapsed{width:52px}
+.sidebar.collapsed .nav-txt{display:none}
+.sidebar.collapsed .nav-btn-s{justify-content:center;padding:10px 0}
+.main-content{flex:1;overflow-x:clip;min-width:0}
+.nav-btn-s{display:flex;align-items:center;gap:7px;padding:10px 8px;border:none;background:none;cursor:pointer;border-radius:8px;width:100%;text-align:left;font-size:13px;font-weight:600;color:#C8D8EA;border-left:3px solid transparent;transition:all .15s;font-family:inherit;white-space:nowrap}
+.nav-btn-s:hover{background:rgba(255,255,255,.1);color:#fff}
+.nav-btn-s.active{background:rgba(255,255,255,.14);color:#fff;border-left-color:var(--accent);font-weight:700}
+.nav-icon-s{font-size:16px;flex-shrink:0}
+.nb-badge{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;margin-left:4px;vertical-align:middle}
+.sidebar-collapse-btn{margin-top:auto;border:none;background:none;cursor:pointer;padding:8px;border-radius:6px;color:#8BAEC8;font-size:14px;width:100%;text-align:center;font-family:inherit;transition:.15s}
+.sidebar-collapse-btn:hover{background:rgba(255,255,255,.08);color:#C8D8EA}
+.nav-sub-wrap{overflow:hidden;transition:max-height .2s}
+.nav-sub-item{display:flex;align-items:center;gap:5px;padding:7px 8px 7px 22px;border:none;background:none;cursor:pointer;border-radius:6px;width:100%;text-align:left;font-size:12px;font-weight:500;color:#A8C0D6;border-left:2px solid transparent;transition:all .15s;font-family:inherit;white-space:nowrap}
+.nav-sub-item:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav-sub-item.active{color:#fff;border-left-color:var(--accent);font-weight:700;background:rgba(255,255,255,.1)}
+.sidebar.collapsed .nav-sub-wrap{display:none}
+
+/* ── IFRAME PANEL ── */
+.panel-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;flex-direction:column}
+.panel-overlay.open{display:flex}
+.panel-bar{background:#2F4A6A;color:#fff;padding:0 16px;height:48px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.panel-bar-title{font-size:15px;font-weight:700}
+.panel-close{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:18px;width:34px;height:34px;border-radius:6px;cursor:pointer;line-height:1}
+.panel-close:hover{background:rgba(255,255,255,.22)}
+.panel-iframe{flex:1;border:none;width:100%;background:#fff}
+.panel-imgview{flex:1;overflow:auto;background:#1a1a2e;display:none;align-items:flex-start;justify-content:center;padding:16px}
+.panel-imgview img{max-width:100%;height:auto;border-radius:8px;box-shadow:0 4px 24px rgba(0,0,0,.5)}
+
+/* ── AUTH ── */
+.auth-overlay{position:fixed;inset:0;background:linear-gradient(135deg,#2A3F5A 0%,#1A2D45 100%);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px}
+.auth-box{background:#fff;border-radius:16px;box-shadow:0 16px 56px rgba(0,0,0,.35);width:420px;max-width:100%;overflow:hidden}
+.auth-top{background:linear-gradient(135deg,#3B5679,#2A3F5A);color:#fff;padding:28px 32px 24px;text-align:center}
+.auth-top-title{font-size:21px;font-weight:800;letter-spacing:-.5px}
+.auth-top-sub{font-size:12px;opacity:.6;margin-top:5px;color:#94A3B8}
+.auth-mode-tabs{display:flex;border-bottom:2px solid #F0F0F0}
+.auth-mode-tab{flex:1;padding:13px 6px;text-align:center;font-size:13px;font-weight:700;color:#999;cursor:pointer;border-bottom:3px solid transparent;transition:.2s;user-select:none}
+.auth-mode-tab.active{color:var(--navy);border-bottom-color:var(--navy)}
+.auth-body{padding:22px 28px 28px}
+.auth-label{font-size:12px;font-weight:700;color:#444;display:block;margin-bottom:5px;margin-top:14px}
+.auth-label:first-child{margin-top:0}
+.auth-input{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;transition:.15s}
+.auth-input:focus{border-color:var(--navy-mid);box-shadow:0 0 0 3px rgba(30,41,59,.1)}
+.auth-btn-main{width:100%;padding:13px;background:var(--navy);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;margin-top:16px;font-family:inherit;transition:.15s}
+.auth-btn-main:hover{background:var(--navy-dark)}
+.auth-link{text-align:center;margin-top:12px;font-size:12px;color:var(--navy-mid);cursor:pointer;text-decoration:underline}
+.auth-err{color:#EF4444;font-size:12px;margin-top:8px;display:none}
+.auth-user-bar{display:none;align-items:center;gap:10px}
+.auth-user-info{color:rgba(255,255,255,.75);font-size:12px}
+.auth-logout-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;padding:5px 13px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit;transition:.15s}
+.auth-logout-btn:hover{background:rgba(255,255,255,.22)}
+
+/* ── HISTORY DETAIL MODAL ── */
+.hd-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:3000;display:flex;align-items:center;justify-content:center;padding:16px}
+.hd-box{background:#fff;border-radius:14px;box-shadow:var(--shadow-md);width:660px;max-width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
+.hd-head{background:linear-gradient(135deg,#3B5679,#2A3F5A);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:flex-start;flex-shrink:0;gap:10px}
+.hd-head-info{flex:1;min-width:0}
+.hd-head-title{font-size:14px;font-weight:800;line-height:1.4;margin-bottom:4px}
+.hd-head-meta{font-size:11px;opacity:.7;display:flex;flex-wrap:wrap;gap:10px;color:#94A3B8}
+.hd-close{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;width:30px;height:30px;border-radius:6px;font-size:17px;cursor:pointer;line-height:1;flex-shrink:0}
+.hd-close:hover{background:rgba(255,255,255,.22)}
+.hd-score-bar{background:#F8FAFC;padding:10px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;flex-shrink:0}
+.hd-score-num{font-size:26px;font-weight:900;color:var(--accent)}
+.hd-body{overflow-y:auto;padding:16px;flex:1}
+.hd-sec-header{background:#F8FAFC;padding:9px 12px;font-size:13px;font-weight:700;color:#333;display:flex;justify-content:space-between;border-radius:6px;margin-bottom:4px;margin-top:12px;border:1px solid var(--border)}
+.hd-sec-header:first-child{margin-top:0}
+.hd-item-row{display:flex;align-items:center;padding:8px 12px;border-bottom:1px solid #F5F5F5;gap:10px;font-size:13px}
+.hd-item-name{flex:1;color:#333}
+.hd-item-score{font-weight:800;white-space:nowrap}
+.hd-q-block{padding:10px 12px;background:#F8FAFC;border-radius:8px;border-left:4px solid #DDD;margin-bottom:8px;font-size:13px}
+.hd-q-block.q-correct{border-left-color:#27AE60}
+.hd-q-block.q-wrong{border-left-color:#EF4444}
+.hd-q-block.q-noanswer{border-left-color:#CBD5E1}
+.hd-q-num{font-size:11px;font-weight:700;margin-bottom:4px;color:var(--text-muted)}
+.hd-q-text{font-weight:600;color:#222;margin-bottom:6px;line-height:1.5}
+.hd-q-opts{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.hd-opt{padding:5px 8px;border-radius:5px;border:1px solid #EEE;background:#fff;font-size:12px}
+.hd-opt.opt-correct{background:#D5F5E3;border-color:#27AE60;color:#1E8449;font-weight:700}
+.hd-opt.opt-wrong{background:#FEE2E2;border-color:#EF4444;color:#991B1B;font-weight:700}
+.hd-pdf-item{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px}
+.hd-pdf-name{font-size:13px;color:#333;font-weight:600}
+.hd-pdf-open{background:var(--navy);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:.15s}
+.hd-pdf-open:hover{background:var(--navy-dark)}
+</style>
+</head>
+<body>
+
+<div class="header" id="mainHeader">
+  <div style="display:flex;align-items:center;gap:8px">
+    <button class="hamburger-btn" onclick="toggleDrawer()">☰</button>
+    <div>
+      <div style="font-size:17px;font-weight:700">작업자 숙련도 평가 대시보드</div>
+      <div class="header-sub" id="headerSub">26년 공정 적격성 평가</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <div class="auth-user-bar" id="authUserBar">
+      <span class="auth-user-info" id="authUserName"></span>
+      <button class="auth-logout-btn" onclick="authLogout()">로그아웃</button>
+    </div>
+    <button class="back-btn" id="backBtn" style="display:none" onclick="goBack()">← 목록</button>
+  </div>
+</div>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeDrawer()"></div>
+
+<div class="layout">
+<div class="sidebar" id="sidebar">
+  <button class="nav-btn-s" id="nav-criteria" onclick="showTab('criteria')"><span class="nav-icon-s">📌</span><span class="nav-txt">평가기준</span></button>
+  <button class="nav-btn-s active" id="nav-0" onclick="showTab(0)"><span class="nav-icon-s">📋</span><span class="nav-txt">평가 진행</span></button>
+  <button class="nav-btn-s" id="nav-1" onclick="showTab(1)"><span class="nav-icon-s">📊</span><span class="nav-txt">평가 모니터링</span></button>
+  <button class="nav-btn-s" id="nav-2" onclick="showTab(2)"><span class="nav-icon-s">🗂</span><span class="nav-txt">라인 배치 현황</span></button>
+  <button class="nav-btn-s" id="nav-history" onclick="showTab('history')"><span class="nav-icon-s">📁</span><span class="nav-txt">평가 이력</span></button>
+  <button class="nav-btn-s" id="nav-personnel" onclick="showTab('personnel')" style="display:none"><span class="nav-icon-s">👥</span><span class="nav-txt">인원관리</span></button>
+  <div class="nav-sub-wrap" id="personnel-sub" style="display:none">
+    <button class="nav-sub-item active" id="psub-0" onclick="personnelTab(0)">· 인원현황</button>
+    <button class="nav-sub-item" id="psub-1" onclick="personnelTab(1)">· 라인별 인원</button>
+    <button class="nav-sub-item" id="psub-2" onclick="personnelTab(2)">· 근태현황</button>
+    <button class="nav-sub-item" id="psub-3" onclick="personnelTab(3)">· 검사원</button>
+    <button class="nav-sub-item" id="psub-4" onclick="personnelTab(4)">· 퇴사자 관리</button>
+    <button class="nav-sub-item" id="psub-5" onclick="personnelTab(5)">· 조직도</button>
+  </div>
+  <button class="nav-btn-s" id="nav-users" onclick="showTab('users')" style="display:none"><span class="nav-icon-s">🔑</span><span class="nav-txt">회원관리 <span class="nb-badge" id="usersBadge" style="display:none">0</span></span></button>
+  <button class="sidebar-collapse-btn" onclick="toggleSidebar()" id="sidebarCollapseBtn">◀</button>
+</div>
+<div class="main-content">
+
+<!-- ═══════════════════════════════ TAB: 평가기준 ═══════════════════════════════ -->
+<div class="view" id="tabcriteria">
+  <div style="padding:0;width:100%;box-sizing:border-box">
+
+    <!-- 합격 기준 -->
+    <div class="card">
+      <div class="card-header"><h2>합격 기준</h2></div>
+      <div class="card-body">
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px">
+          <div style="background:#D5F5E3;border-radius:10px;padding:14px 10px;text-align:center;border:2px solid #27AE60">
+            <div style="display:flex;justify-content:center;margin-bottom:6px"><span class="dot dot-green" style="width:18px;height:18px"></span></div>
+            <div style="font-size:18px;font-weight:900;color:#1E8449">합격</div>
+            <div style="font-size:13px;color:#1E8449;font-weight:700;margin-top:4px">80점 이상</div>
+          </div>
+          <div style="background:#FEF9E7;border-radius:10px;padding:14px 10px;text-align:center;border:2px solid #E67E22">
+            <div style="display:flex;justify-content:center;margin-bottom:6px"><span class="dot dot-yellow" style="width:18px;height:18px"></span></div>
+            <div style="font-size:18px;font-weight:900;color:#CA6F1E">조건부합격</div>
+            <div style="font-size:13px;color:#CA6F1E;font-weight:700;margin-top:4px">60 ~ 79점</div>
+          </div>
+          <div style="background:#FADBD8;border-radius:10px;padding:14px 10px;text-align:center;border:2px solid #C0392B">
+            <div style="display:flex;justify-content:center;margin-bottom:6px"><span class="dot dot-red" style="width:18px;height:18px"></span></div>
+            <div style="font-size:18px;font-weight:900;color:#C0392B">불합격</div>
+            <div style="font-size:13px;color:#C0392B;font-weight:700;margin-top:4px">60점 미만</div>
+          </div>
+        </div>
+        <div class="notice">총점 100점 만점 기준이며, <strong>80점 이상</strong> 시 합격 처리됩니다. 조건부합격(60~79점)은 추가 교육 후 재평가가 필요합니다.</div>
+      </div>
+    </div>
+
+    <!-- 체크리스트 배점 -->
+    <div class="card">
+      <div class="card-header"><h2>체크리스트 평가 배점 기준</h2></div>
+      <div class="card-body" style="padding:0">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr>
+              <th style="background:#4A6C94;color:#fff;padding:10px 14px;text-align:left;font-weight:700">평가 영역</th>
+              <th style="background:#4A6C94;color:#fff;padding:10px 14px;text-align:center;font-weight:700;width:70px">배점</th>
+              <th style="background:#4A6C94;color:#fff;padding:10px 14px;text-align:left;font-weight:700">주요 평가 내용</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;font-weight:700;color:#333">A. 이론 / 표준 이해</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;text-align:center;font-weight:800;color:#3B5679;font-size:15px">20점</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;color:#555">작업표준 숙지, 공정 이해, 품질 기준 파악 (각 5점 × 4항목)</td>
+            </tr>
+            <tr style="background:#FAFAFA">
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;font-weight:700;color:#333">B. 실기 수행 능력</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;text-align:center;font-weight:800;color:#3B5679;font-size:15px">40점</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;color:#555">작업 정확도, 속도, 공구 활용, 치공구 세팅 등 실기 능력</td>
+            </tr>
+            <tr>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;font-weight:700;color:#333">C. 품질 관리 능력</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;text-align:center;font-weight:800;color:#3B5679;font-size:15px">25점</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;color:#555">판정 정확도, 불량 대응, 자가검사, 트레이서빌리티</td>
+            </tr>
+            <tr style="background:#FAFAFA">
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;font-weight:700;color:#333">D. 안전 / 5S 준수</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;text-align:center;font-weight:800;color:#3B5679;font-size:15px">15점</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;color:#555">보호구 착용, 작업환경 청결, 물품 관리 (각 5점 × 3항목)</td>
+            </tr>
+            <tr>
+              <td style="padding:10px 14px;font-weight:800;color:#222;background:#FFF5F5">합계</td>
+              <td style="padding:10px 14px;text-align:center;font-weight:900;color:#3B5679;font-size:17px;background:#EBF0F8">100점</td>
+              <td style="padding:10px 14px;color:#555;background:#FFF5F5">전 영역 60% 이상 필수 / 80점 이상 합격</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 필기시험 배점 -->
+    <div class="card">
+      <div class="card-header"><h2>필기시험 평가 배점 기준</h2></div>
+      <div class="card-body" style="padding:0">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr>
+              <th style="background:#4A6C94;color:#fff;padding:10px 14px;text-align:left;font-weight:700">과목</th>
+              <th style="background:#4A6C94;color:#fff;padding:10px 14px;text-align:center;font-weight:700;width:70px">문항수</th>
+              <th style="background:#4A6C94;color:#fff;padding:10px 14px;text-align:center;font-weight:700;width:70px">배점</th>
+              <th style="background:#4A6C94;color:#fff;padding:10px 14px;text-align:left;font-weight:700">내용</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;font-weight:700;color:#333">PART 1 · 제조기본상식</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;text-align:center;color:#555">20문항</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;text-align:center;font-weight:800;color:#3B5679">100점</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;color:#555">제조 기초, 품질 개념, 안전 기본</td>
+            </tr>
+            <tr style="background:#FAFAFA">
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;font-weight:700;color:#333">PART 2 · 사출성형품질</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;text-align:center;color:#555">20문항</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;text-align:center;font-weight:800;color:#3B5679">100점</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;color:#555">사출성형 공정, 성형 불량, 품질 관리</td>
+            </tr>
+            <tr>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;font-weight:700;color:#333">PART 3 · 후가공·품질</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;text-align:center;color:#555">20문항</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;text-align:center;font-weight:800;color:#3B5679">100점</td>
+              <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;color:#555">후가공 공정, 외관 검사 기준, AQL 샘플링</td>
+            </tr>
+            <tr style="background:#FFF5F5">
+              <td colspan="4" style="padding:10px 14px;font-size:12px;color:#888">※ 각 문항 5점 배점 · 객관식 4지선다 · 80점(16문항) 이상 합격</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 평가 대상 공정 -->
+    <div class="card">
+      <div class="card-header"><h2>평가 대상 공정 현황</h2></div>
+      <div class="card-body" style="padding:0">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr>
+              <th style="background:#4A6C94;color:#fff;padding:10px 14px;text-align:left;font-weight:700">평가서</th>
+              <th style="background:#4A6C94;color:#fff;padding:10px 14px;text-align:left;font-weight:700">유형</th>
+              <th style="background:#4A6C94;color:#fff;padding:10px 14px;text-align:center;font-weight:700;width:70px">대상 인원</th>
+            </tr>
+          </thead>
+          <tbody id="criteriaFormTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ TAB 1: 평가 진행 ═══════════════════════════════ -->
+<div class="view active" id="tab0">
+  <div id="evalListView">
+    <div style="display:flex;gap:12px;margin-bottom:14px">
+      <button onclick="openPanel('_pages/자체평가_시험지.html','📝 자체평가 시험지')" style="flex:1;padding:16px 10px;border:2px solid #3B5679;border-radius:12px;background:#fff;color:#3B5679;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;transition:.15s" onmouseover="this.style.background='#EBF0F8'" onmouseout="this.style.background='#fff'">
+        자체평가<div style="font-size:11px;font-weight:400;margin-top:3px;color:#999">작업자 본인 필기시험</div>
+      </button>
+      <button style="flex:1;padding:16px 10px;border:2px solid #3B5679;border-radius:12px;background:#3B5679;color:#fff;font-size:15px;font-weight:800;cursor:default;font-family:inherit">
+        관리자 평가<div style="font-size:11px;font-weight:400;margin-top:3px;opacity:.8">체크리스트 · 필기시험</div>
+      </button>
+    </div>
+    <div class="notice">평가를 선택하여 작업자 숙련도 평가를 진행하세요. 체크리스트·필기시험 모두 지원합니다.</div>
+    <div class="card">
+      <div class="card-header"><h2>평가서 목록</h2></div>
+      <div id="evalFormList"></div>
+    </div>
+  </div>
+
+  <div id="workerSelectView" style="display:none">
+    <div class="card">
+      <div class="card-header"><h2 id="evalFormTitle">평가 진행</h2></div>
+      <div class="card-body">
+        <div class="notice" id="evalFormDesc"></div>
+        <div class="form-group">
+          <label class="form-label">작업자 선택</label>
+          <select class="form-control" id="workerSelect"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">평가일</label>
+          <input type="date" class="form-control" id="evalDate">
+        </div>
+        <div class="form-group">
+          <label class="form-label">평가자</label>
+          <input type="text" class="form-control" id="evalerName" placeholder="평가자 성명 입력">
+        </div>
+        <button class="btn btn-primary btn-block" onclick="startEval()">평가 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="checklistView" style="display:none">
+    <div class="card">
+      <div class="card-header" style="justify-content:space-between">
+        <h2 id="clTitle">체크리스트 평가</h2>
+        <span style="font-size:12px;opacity:.85" id="clMeta"></span>
+      </div>
+      <div class="eval-form-meta" id="clFormMeta"></div>
+      <div class="card-body" id="clBody"></div>
+    </div>
+  </div>
+
+  <div id="examView" style="display:none">
+    <div class="card">
+      <div class="card-header" style="justify-content:space-between">
+        <h2 id="exTitle">필기시험</h2>
+        <span style="font-size:12px;opacity:.85" id="exMeta"></span>
+      </div>
+      <div class="eval-form-meta" id="exFormMeta"></div>
+      <div class="card-body" id="exBody"></div>
+    </div>
+  </div>
+
+  <div id="resultView" style="display:none">
+    <div class="card">
+      <div class="card-header"><h2>평가 결과</h2></div>
+      <div class="card-body" id="resultBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ TAB 2: 평가 모니터링 ═══════════════════════════════ -->
+<div class="view" id="tab1">
+  <div class="stat-row" id="monitorStats"></div>
+  <div class="card">
+    <div class="card-header"><h2>평가 진행 현황</h2></div>
+    <div class="card-body" style="padding-bottom:8px">
+      <div class="filter-tabs">
+        <div class="filter-tab active" onclick="setMonitorFilter('all',this)">전체</div>
+        <div class="filter-tab" onclick="setMonitorFilter('done',this)">완료</div>
+        <div class="filter-tab" onclick="setMonitorFilter('pend',this)">미완</div>
+        <div class="filter-tab" onclick="setMonitorFilter('pass',this)">합격</div>
+        <div class="filter-tab" onclick="setMonitorFilter('fail',this)">불합격</div>
+      </div>
+      <div class="filter-tabs process-tabs" style="margin-top:4px">
+        <div class="filter-tab process-tab active" onclick="setProcessFilter('all',this)">전체 공정</div>
+        <div class="filter-tab process-tab" onclick="setProcessFilter('felt',this)">FELT 부착</div>
+        <div class="filter-tab process-tab" onclick="setProcessFilter('grease',this)">GREASE 도포</div>
+        <div class="filter-tab process-tab" onclick="setProcessFilter('screw',this)">SCREW 체결</div>
+        <div class="filter-tab process-tab" onclick="setProcessFilter('light',this)">불빛검사</div>
+        <div class="filter-tab process-tab" onclick="setProcessFilter('motion',this)">동작검사</div>
+        <div class="filter-tab process-tab" onclick="setProcessFilter('final',this)">최종검사</div>
+      </div>
+      <div style="margin-bottom:10px">
+        <input class="form-control" id="monitorSearch" placeholder="작업자명 또는 평가명 검색..." oninput="renderMonitor()" style="max-width:300px">
+      </div>
+    </div>
+    <div id="monitorList"></div>
+    <div class="pagination" id="monitorPaging"></div>
+    <div style="height:12px"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ TAB 3: 라인 배치 현황 ═══════════════════════════════ -->
+<div class="view" id="tab2">
+  <div class="card">
+    <div class="card-header" style="justify-content:space-between">
+      <h2>가공능력 현황 (라인 배치)</h2>
+      <div style="display:flex;gap:6px">
+        <select class="form-control" id="teamFilter" onchange="renderMatrix()" style="width:auto;padding:4px 8px;font-size:12px">
+          <option value="all">전체 조</option>
+          <option value="A LINE">A LINE</option>
+          <option value="B LINE">B LINE</option>
+          <option value="C LINE">C LINE</option>
+          <option value="D LINE">D LINE</option>
+        </select>
+      </div>
+    </div>
+    <div class="card-body" style="padding:12px">
+      <div class="matrix-wrap" id="matrixWrap"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2>범례 및 배치 기준</h2></div>
+    <div class="card-body">
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;font-size:13px">
+        <div style="display:flex;align-items:center;gap:5px"><span class="dot dot-green"></span><span class="dot dot-green"></span><span class="dot dot-green"></span> 우수 (90점↑)</div>
+        <div style="display:flex;align-items:center;gap:5px"><span class="dot dot-green"></span><span class="dot dot-green"></span> 양호 (80-89점)</div>
+        <div style="display:flex;align-items:center;gap:5px"><span class="dot dot-yellow"></span> 조건부합격 (60-79점)</div>
+        <div style="display:flex;align-items:center;gap:5px"><span class="dot dot-red"></span> 불합격 (60점↓)</div>
+        <div style="display:flex;align-items:center;gap:5px"><span class="dot dot-gray"></span> 미평가</div>
+      </div>
+      <table class="legend-table">
+        <thead>
+          <tr><th>분류</th><th>기준</th><th>요구기능도</th><th>공정 배치 기준</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="dot dot-green" style="display:inline-block"></span><span class="dot dot-green" style="display:inline-block"></span><span class="dot dot-green" style="display:inline-block"></span></td><td>직용/입사자</td><td>기능도★★★이상</td><td>적격성 평가 이수자</td></tr>
+          <tr><td><span class="dot dot-green" style="display:inline-block"></span><span class="dot dot-green" style="display:inline-block"></span></td><td>F/P 검사공정</td><td>기능도★★이상</td><td>적격성 평가 이수자</td></tr>
+          <tr><td><span class="dot dot-yellow" style="display:inline-block"></span><span class="dot dot-yellow" style="display:inline-block"></span></td><td>부재료 투입 400EA이상</td><td>기능도★★이상</td><td>적격성 평가 이수자</td></tr>
+          <tr><td><span class="dot dot-yellow" style="display:inline-block"></span></td><td>부재료 투입</td><td>기능도★</td><td>적격성 평가 이수자</td></tr>
+          <tr><td><span class="dot dot-red" style="display:inline-block"></span></td><td>MIP 50대 공정</td><td>기능도★이상</td><td>적격성 평가 이수자</td></tr>
+          <tr><td><span class="dot dot-red" style="display:inline-block"></span><span class="dot dot-red" style="display:inline-block"></span></td><td>비전검사 공정</td><td>기능도★★★이상</td><td>적격성 평가 이수자</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ TAB: 평가 이력 ═══════════════════════════════ -->
+<div class="view" id="tab-history">
+  <div style="padding:16px;width:100%;box-sizing:border-box">
+    <div class="filter-tabs" style="margin-bottom:14px">
+      <div class="filter-tab active" id="htype-self" onclick="switchHistoryTab('self')">📝 자체평가</div>
+      <div class="filter-tab" id="htype-admin" onclick="switchHistoryTab('admin')">🔐 관리자 평가</div>
+    </div>
+    <div class="card">
+      <div class="card-header" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <h2 id="historyCardTitle">자체평가 이력</h2>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <select id="historyProcessFilter" class="form-control" style="font-size:12px;padding:6px 8px;width:auto" onchange="renderHistory()">
+            <option value="all">전체 공정</option>
+          </select>
+          <select id="historyWorkerFilter" class="form-control" style="font-size:12px;padding:6px 8px;width:auto" onchange="renderHistory()">
+            <option value="all">전체 작업자</option>
+          </select>
+          <input type="text" id="historySearch" class="form-control" style="width:130px;font-size:12px;padding:6px 10px" placeholder="검색" oninput="renderHistory()">
+          <span id="historyCount" style="font-size:12px;color:#aaa;white-space:nowrap"></span>
+          <button onclick="exportHistoryExcel()" style="display:flex;align-items:center;gap:5px;padding:6px 13px;background:#1D6F42;color:#fff;border:none;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit" onmouseover="this.style.background='#155734'" onmouseout="this.style.background='#1D6F42'">⬇ 엑셀 다운로드</button>
+        </div>
+      </div>
+      <div id="historyBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ TAB: 인원관리 ═══════════════════════════════ -->
+<div class="view" id="tab-personnel" style="padding:8px;height:calc(100vh - 56px);max-width:100%;margin:0">
+  <iframe id="personnelFrame" style="width:100%;height:100%;border:none" title="인원관리"></iframe>
+</div>
+
+<!-- ═══════════════════════════════ TAB: 회원관리 ═══════════════════════════════ -->
+<div class="view" id="tab-users">
+  <div style="padding:16px;width:100%;box-sizing:border-box">
+    <div class="card">
+      <div class="card-header" style="justify-content:space-between">
+        <h2>회원 관리</h2>
+        <span class="nb-badge" id="pendingBadge" style="display:none">대기 0명</span>
+      </div>
+      <div class="card-body" id="userListContainer"></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /main-content -->
+</div><!-- /layout -->
+
+<script>
+// ═══════════════════════════ DATA ═══════════════════════════
+
+const PROCESSES = [
+  {id:'felt',  name:'FELT 부착',   short:'FELT',   type:'checklist'},
+  {id:'grease',name:'GREASE 도포', short:'GREASE', type:'checklist'},
+  {id:'screw', name:'SCREW 체결',  short:'SCREW',  type:'checklist'},
+  {id:'laser', name:'LASER 공정',  short:'LASER',  type:'checklist'},
+  {id:'motion',name:'동작검사',    short:'동작검사', type:'checklist'},
+  {id:'light', name:'불빛검사',    short:'불빛검사', type:'checklist'},
+  {id:'final', name:'최종검사',    short:'최종검사', type:'checklist'},
+  {id:'exam1', name:'필기 PART1 제조기본상식', short:'필기P1', type:'exam'},
+  {id:'exam2', name:'필기 PART2 사출성형품질', short:'필기P2', type:'exam'},
+  {id:'exam3', name:'필기 PART3 후가공·품질',  short:'필기P3', type:'exam'},
+];
+
+const CHECKLIST_SECTIONS = {
+  felt:[
+    {name:'A. 이론 및 작업표준 이해',total:20,items:[
+      {name:'작업표준 이해',desc:'작업순서, 부착 위치 숙지',max:5},
+      {name:'자재 이해',desc:'FELT 종류, 규격, 방향성 이해',max:5},
+      {name:'접착 기준',desc:'접착 방식(양면테이프/본드 등) 이해',max:5},
+      {name:'품질 기준',desc:'외관·부착력 판정 기준 이해',max:5},
+    ]},
+    {name:'B. 실기 수행 능력',total:40,items:[
+      {name:'부착 위치 정확도',desc:'기준 위치 ± 허용오차 내 부착',max:15},
+      {name:'부착 상태',desc:'들뜸, 주름, 기포 없음',max:10},
+      {name:'작업 순서 준수',desc:'표준 작업순서 준수',max:5},
+      {name:'작업 시간',desc:'표준시간 내 작업 수행',max:5},
+      {name:'공구/치구 사용',desc:'치구·보조도구 적절 사용',max:5},
+    ]},
+    {name:'C. 품질 관리 능력',total:25,items:[
+      {name:'외관 품질',desc:'오염, 손상, 위치 이탈 없음',max:10},
+      {name:'접착력 확인',desc:'탈락·이탈 없음',max:5},
+      {name:'자가검사',desc:'작업 후 자가 점검 수행',max:5},
+      {name:'이상 대응',desc:'불량 발생 시 보고 및 조치',max:5},
+    ]},
+    {name:'D. 안전 / 작업환경 / 5S',total:15,items:[
+      {name:'보호구 착용',desc:'장갑 등 보호구 착용',max:5},
+      {name:'작업환경',desc:'작업대 청결 유지',max:5},
+      {name:'자재 관리',desc:'FELT 보관 및 취급 기준 준수',max:5},
+    ]},
+  ],
+  grease:[
+    {name:'A. 이론 및 작업표준 이해',total:20,items:[
+      {name:'작업표준 이해',desc:'도포 위치·기준 숙지',max:5},
+      {name:'자재 이해',desc:'GREASE 종류, 용도, 보관법 이해',max:5},
+      {name:'도포 기준',desc:'도포량·도포방식 이해',max:5},
+      {name:'품질 기준',desc:'외관불량·과도포·미도포 판정 기준',max:5},
+    ]},
+    {name:'B. 실기 수행 능력',total:40,items:[
+      {name:'도포 위치 정확도',desc:'도포위치 오차 허용 범위 내',max:15},
+      {name:'도포량 적정성',desc:'적정량 도포·과도포 없음',max:10},
+      {name:'작업 순서 준수',desc:'표준 작업순서 준수',max:5},
+      {name:'작업 시간',desc:'표준시간 내 작업 수행',max:5},
+      {name:'공구/노즐 관리',desc:'노즐·보조도구 적절 사용',max:5},
+    ]},
+    {name:'C. 품질 관리 능력',total:25,items:[
+      {name:'외관 품질',desc:'오염, 손상, 도포 불균일 없음',max:10},
+      {name:'기능 확인',desc:'작동 불량 여부 확인',max:5},
+      {name:'자가검사',desc:'도포량 확인 수행',max:5},
+      {name:'이상 대응',desc:'이상 발생 시 보고 및 조치',max:5},
+    ]},
+    {name:'D. 안전 / 작업환경 / 5S',total:15,items:[
+      {name:'보호구 착용',desc:'장갑 및 보호구 착용',max:5},
+      {name:'작업환경',desc:'작업대·설비 청결 유지',max:5},
+      {name:'자재 관리',desc:'GREASE 보관 유효기간 확인',max:5},
+    ]},
+  ],
+  screw:[
+    {name:'A. 이론 / 표준 이해',total:20,items:[
+      {name:'작업표준 이해',desc:'작업순서 및 조임 순서 숙지',max:5},
+      {name:'스크류 종류 이해',desc:'규격·재질·체결 방식 이해',max:5},
+      {name:'토크/규격',desc:'토크값·작업지시 준수',max:5},
+      {name:'품질 기준',desc:'체결불량 판정 기준 이해',max:5},
+    ]},
+    {name:'B. 실기 수행 능력',total:40,items:[
+      {name:'체결 순서',desc:'정해진 체결 순서 준수',max:10},
+      {name:'스크류 정확도',desc:'정확 스크류 및 토크 체결',max:15},
+      {name:'공구 활용',desc:'전동드라이버·비트 적절 사용',max:10},
+      {name:'작업 자세',desc:'올바른 작업 자세 유지',max:5},
+    ]},
+    {name:'C. 품질 관리 능력',total:25,items:[
+      {name:'체결 확인',desc:'풀림·미체결·과체결 없음',max:10},
+      {name:'외관 품질',desc:'스크류·체결부위 손상 없음',max:5},
+      {name:'불량 대응',desc:'이상 발생 시 조치',max:5},
+      {name:'자기검사',desc:'작업 후 자가 점검',max:5},
+    ]},
+    {name:'D. 안전 / 5S 준수',total:15,items:[
+      {name:'보호구 착용',desc:'장갑 착용',max:5},
+      {name:'공구 관리',desc:'공구 이상 시 조치',max:5},
+      {name:'작업대 정리',desc:'5S 준수',max:5},
+    ]},
+  ],
+  laser:[
+    {name:'A. 이론 / 표준 이해',total:20,items:[
+      {name:'작업표준 이해',desc:'레이저·위치보정 숙지',max:5},
+      {name:'레이저 이해',desc:'출력값·속도·방향성 이해',max:5},
+      {name:'파라미터 이해',desc:'파라미터 설정 이해',max:5},
+      {name:'품질 기준',desc:'정상·비정상 마킹 판정',max:5},
+    ]},
+    {name:'B. 실기 수행 능력',total:40,items:[
+      {name:'마킹 정확도',desc:'위치, 마킹지그 정렬 완료',max:10},
+      {name:'마킹 품질',desc:'음각, 볼 마킹, 불균일 마킹 없음',max:15},
+      {name:'작업 시간',desc:'표준시간 내 완료',max:10},
+      {name:'치구/설비',desc:'부품 셋팅상태 확인',max:5},
+    ]},
+    {name:'C. 품질 관리 능력',total:25,items:[
+      {name:'외관 검사',desc:'마킹/누락 양불 판정',max:10},
+      {name:'재검사',desc:'이슈 제품의 재검 수행',max:5},
+      {name:'자가검사',desc:'마킹 완료 여부 확인',max:5},
+      {name:'이상 대응',desc:'이상 발생 시 즉시 담당자 보고',max:5},
+    ]},
+    {name:'D. 안전 / 5S 준수',total:15,items:[
+      {name:'보호구 착용',desc:'장갑, 안면보호대 착용',max:5},
+      {name:'레이저 안전',desc:'레이저터, 가스레이저 확인',max:5},
+      {name:'작업환경',desc:'주변, 설비 청결 유지',max:5},
+    ]},
+  ],
+  motion:[
+    {name:'A. 이론 / 표준 이해',total:20,items:[
+      {name:'검사기준 이해',desc:'합격/불합격 판정 기준 숙지',max:5},
+      {name:'버튼 특성 이해',desc:'클릭감, 무게감 이해',max:5},
+      {name:'불량 이해',desc:'주요불량 및 불양유형, 사례 이해',max:5},
+      {name:'검사 방법',desc:'검사 순서, 방법 이해',max:5},
+    ]},
+    {name:'B. 실기 수행 능력',total:40,items:[
+      {name:'검사 정확도',desc:'제품 품번별 올바른 판정 기준 Zig 확인',max:10},
+      {name:'반복 검사',desc:'재검회수 이상 판정',max:15},
+      {name:'검사 속도',desc:'표준시간 내 완료',max:5},
+      {name:'검사기 운용',desc:'동작검사기에서 작동',max:5},
+      {name:'검사 순서 준수',desc:'정확한 검사기 및 그림 검사',max:5},
+    ]},
+    {name:'C. 품질 관리 능력',total:25,items:[
+      {name:'판정 정확도',desc:'정확도(합/불 처리) 판단',max:10},
+      {name:'외관 품질',desc:'스크류·체결부위 손상 없음',max:5},
+      {name:'불량 대응',desc:'불량 보고 사항 처리 방법',max:5},
+      {name:'트레이서빌리티',desc:'QR Code부터 식별 판정',max:5},
+    ]},
+    {name:'D. 안전 / 5S 준수',total:15,items:[
+      {name:'보호구 착용',desc:'장갑, 안면보호대 착용',max:5},
+      {name:'작업환경',desc:'검사 작업 하면 청결유지',max:5},
+      {name:'물품 관리',desc:'검사 완료/미완료 분리',max:5},
+    ]},
+  ],
+  light:[
+    {name:'A. 이론 / 표준 이해',total:20,items:[
+      {name:'검사기준 이해',desc:'합격/불합격 판정 기준 숙지',max:5},
+      {name:'빛 특성 이해',desc:'색상, 밝기, 하드웨어 이해',max:5},
+      {name:'불량 이해',desc:'불량, 치구, 치구, 불량 도구',max:5},
+      {name:'검사 방법',desc:'이중/정렬 검사 방법 이해',max:5},
+    ]},
+    {name:'B. 실기 수행 능력',total:40,items:[
+      {name:'위치 확인',desc:'정류 버튼 세팅 판정',max:10},
+      {name:'빛 검사',desc:'한도 빛 검사/접합 / 측면 판정',max:15},
+      {name:'판정도',desc:'한도·극성 판정',max:5},
+      {name:'검사 순서 준수',desc:'검사기에서 작동 판정',max:5},
+      {name:'검사 순서 준수',desc:'정확한 검사기 및 그림 검사',max:5},
+    ]},
+    {name:'C. 품질 관리 능력',total:25,items:[
+      {name:'판정 정확도',desc:'정확도(합/불 처리) 판단',max:10},
+      {name:'외관 품질',desc:'스크류·체결부위 손상 없음',max:5},
+      {name:'불량 대응',desc:'불량 보고 사항 처리 방법',max:5},
+      {name:'트레이서빌리티',desc:'QR Code부터 식별 판정',max:5},
+    ]},
+    {name:'D. 안전 / 5S 준수',total:15,items:[
+      {name:'보호구 착용',desc:'장갑, 안면보호대 착용',max:5},
+      {name:'작업환경',desc:'검사 작업 하면 청결유지',max:5},
+      {name:'물품 관리',desc:'검사 완료/미완료 분리',max:5},
+    ]},
+  ],
+  final:[
+    {name:'A. 이론 / 표준 이해',total:20,items:[
+      {name:'검사기준 이해',desc:'합격/불합격 판정 기준 숙지',max:5},
+      {name:'OK/NG 판정 이해',desc:'OK/NG 정확도·불량 기준',max:5},
+      {name:'불량 이해',desc:'주요불량 및 불양유형 이해',max:5},
+      {name:'판정 품질 이해',desc:'합불 판정 중요성 이해',max:5},
+    ]},
+    {name:'B. 실기 수행 능력',total:40,items:[
+      {name:'외관 검사',desc:'S/C, 기스, 이물, 버버, 색상 확인',max:15},
+      {name:'판정 위치',desc:'한도 판정 조치',max:10},
+      {name:'판정도',desc:'한도·극성 판정',max:5},
+      {name:'검사 순서 준수',desc:'검사기에서 작동 판정',max:5},
+      {name:'검사 시간 준수',desc:'표준 검사시간 내 완료하여 검사하여',max:5},
+    ]},
+    {name:'C. 품질 관리 능력',total:25,items:[
+      {name:'판정 정확도',desc:'정확도(합/불 처리) 판단',max:10},
+      {name:'외관 품질',desc:'스크류·체결부위 손상 없음',max:5},
+      {name:'불량 대응',desc:'불량 보고 사항 처리 방법',max:5},
+      {name:'트레이서빌리티',desc:'QR Code부터 식별 판정',max:5},
+    ]},
+    {name:'D. 안전 / 5S 준수',total:15,items:[
+      {name:'보호구 착용',desc:'장갑, 안면보호대 착용',max:5},
+      {name:'작업환경',desc:'검사 작업 하면 청결유지',max:5},
+      {name:'물품 관리',desc:'검사 완료/미완료 분리',max:5},
+    ]},
+  ],
+};
+
+const EXAM_QUESTIONS = {
+  exam1:{
+    title:'PART 1 - 제조기본상식 & 3정5S / 4M',
+    questions:[
+      {q:'제조 현장의 4M 요소에 해당하지 않는 것은?',opts:['Man (작업자)','Machine (설비/기계)','Material (원자재)','Monitoring (모니터링)'],ans:4},
+      {q:"3정(3正)에 포함되지 않는 것은?",opts:['정품(Right Item)','정량(Right Quantity)','정위치(Right Place)','정속(Right Speed)'],ans:4},
+      {q:"5S 활동 중 '필요한 것과 불필요한 것을 구분하여 불필요한 것을 버리는 활동'은?",opts:['정리(Seiri)','정돈(Seiton)','청소(Seiso)','청결(Seiketsu)'],ans:1},
+      {q:"5S 요소 중 '습관화(Shitsuke)'의 올바른 의미는?",opts:['작업장을 항상 깨끗하게 청소함','정해진 규율과 수칙을 지키는 습관을 들임','물품의 위치를 표시함','불필요한 자재를 버림'],ans:2},
+      {q:'작업 수행 중 부적합품(불량품)이 발생했을 때 올바른 조치법은?',opts:['나만 알 수 있도록 몰래 따로 보관한다','양품과 섞이지 않도록 식별 후 부적합품 함에 넣는다','검사 없이 정상 제품 박스에 넣는다','작업대 위에 그냥 방치한다'],ans:2},
+      {q:"제조 현장에서 '4M 변경관리'를 실시하는 목적으로 가장 적절한 것은?",opts:['생산 속도를 무조건 2배로 올리기 위해','변경점에 의한 품질 불량 유발을 사전 예방하기 위해','작업자의 휴식 시간을 늘리기 위해','공장 설비를 모두 신형으로 교체하기 위해'],ans:2},
+      {q:'작업 전 설비 및 기기 예열(Warm-up)을 실시하는 주된 이유는?',opts:['공장 내부 온도를 높이기 위해','작업 초기 제조 조건 미달로 인한 불량을 방지하기 위해','전기 사용량을 줄이기 위해','작업자의 작업 속도를 낮추기 위해'],ans:2},
+      {q:'작업일보 기록 시 향후 품질 추적(Traceability)을 위해 가장 중요한 정보는?',opts:['원자재 LOT 번호 및 작업 조건 기록','작업장의 실내 조도','출퇴근 버스 이용 여부','식당 메뉴 관리'],ans:1},
+      {q:'실수 방지 장치를 뜻하며, 작업자의 착오나 실수로 인한 불량을 자동 예방하는 시스템은?',opts:['포카요케 (Poka-Yoke)','6시그마 (6 Sigma)','린(Lean)','5S'],ans:1},
+      {q:'제조 현장에서 초기 불량을 최소화하기 위해 양산 전 실시하는 활동은?',opts:['초물 관리 (First-off Inspection)','5S 활동','안전 교육','TPM 활동'],ans:1},
+      {q:'다음 중 작업표준서(SOP)에 포함되어야 할 필수 항목이 아닌 것은?',opts:['작업 순서','품질 기준','직원 연봉 정보','안전 주의사항'],ans:3},
+      {q:'QC 7가지 도구(QC 7 Tools) 중 불량 원인을 체계적으로 분류·정리하는 도구는?',opts:['특성요인도 (Fishbone/이시카와 다이어그램)','히스토그램','파레토 차트','산점도'],ans:1},
+      {q:'생산 현장에서 사용하는 OPL(One Point Lesson)의 주요 목적은?',opts:['재무 보고서 작성','작업자에게 한 가지 핵심 사항을 간단히 전달·교육','장비 고장 수리','원가 절감 계획 수립'],ans:2},
+      {q:'불량품을 다음 공정으로 넘기지 않기 위한 원칙으로 맞는 것은?',opts:['나쁜 것 받지 않기, 만들지 않기, 넘기지 않기','나쁜 것 받기, 만들지 않기, 넘기지 않기','나쁜 것 받지 않기, 만들기, 넘기기','나쁜 것 받기, 만들기, 넘기기'],ans:1},
+      {q:"PDCA 사이클에서 'C'가 의미하는 것은?",opts:['계획(Plan)','실행(Do)','확인(Check)','조치(Act)'],ans:3},
+      {q:'작업장 내 설비의 갑작스러운 고장을 예방하기 위해 실시하는 활동은?',opts:['예방정비 (PM: Preventive Maintenance)','사후정비 (BM: Breakdown Maintenance)','개량정비 (CM: Corrective Maintenance)','생산량 증가 활동'],ans:1},
+      {q:'ISO 9001은 무엇에 관한 국제 표준인가?',opts:['환경경영시스템','품질경영시스템','에너지경영시스템','안전보건경영시스템'],ans:2},
+      {q:'현장 개선 활동에서 낭비(Muda)의 7가지 유형에 포함되지 않는 것은?',opts:['과잉생산','운반','직원 역량 개발','재고'],ans:3},
+      {q:'작업자가 작업 전 반드시 확인해야 할 사항으로 올바르지 않은 것은?',opts:['작업지시서(작업표준서) 확인','개인 안전 보호구 착용 여부','전날 저녁 식사 메뉴','사용 자재 및 부품 확인'],ans:3},
+      {q:'다음 중 불량 원인 분석 시 가장 먼저 해야 할 것은?',opts:['원인 없이 대책 수립','현장 사실 확인 및 데이터 수집','즉시 작업 중단 및 귀가','상급자에게 책임 전가'],ans:2},
+    ]
+  },
+  exam2:{
+    title:'PART 2 - 사출 성형 공정 및 품질 불량',
+    questions:[
+      {q:'사출 성형품 틈새나 파팅라인(P/L)으로 수지가 흘러나와 얇은 지느러미 모양으로 남는 현상은?',opts:['버 (Burr/Flash)','미성형 (Short Shot)','수축 (Sink Mark)','웰드라인 (Weld Line)'],ans:1},
+      {q:'금형 내 캐비티에 용융 수지가 완전히 채워지지 못하여 일부가 부족하게 나오는 불량은?',opts:['버 (Burr)','미성형 (Short Shot)','은줄 (Silver Streak)','가스탄화 (Burn Mark)'],ans:2},
+      {q:'용융 수지가 금형 내에서 두 갈래 이상으로 나누어 흘렀다가 만나는 지점에 생기는 가느다란 선은?',opts:['웰드라인 (Weld Line)','플로우 마크 (Flow Mark)','수축 (Sink Mark)','변형 (Warping)'],ans:1},
+      {q:'성형품의 두꺼운 부분이나 리브/보스 안쪽에 냉각 속도 차이로 인해 표면이 오목하게 파이는 현상은?',opts:['미성형','수축 (Sink Mark)','버 (Burr)','크랙 (Crack)'],ans:2},
+      {q:'원재료 내에 수분이나 가스가 잔류하여 성형품 표면에 은백색의 줄무늬 형태로 나타나는 현상은?',opts:['은줄 (Silver Streak)','웰드라인','사출 변형','파손'],ans:1},
+      {q:'사출 성형 금형 내부의 가스가 배출되지 못하고 고온 압축되어 제품 일부가 검게 타는 현상은?',opts:['가스탄화 (Gas Burn)','백화','이물','휨'],ans:1},
+      {q:'성형 취출 후 냉각 과정에서 불균일한 수축으로 인해 제품이 비틀리거나 구부러지는 현상은?',opts:['사출 변형 (Warping)','미성형','버','수축'],ans:1},
+      {q:'사출 원재료(Resin) 전처리 과정에서 수분으로 인한 은줄/기포 불량을 방지하기 위한 조치는?',opts:['원재료 제습 건조 (Drying)','원재료 냉동 보관','원재료에 물을 섞어 교반','노즐 온도 급격히 하강'],ans:1},
+      {q:'게이트(Gate) 자국을 다듬거나 게이트 잔재를 제거하는 작업을 무엇이라고 하는가?',opts:['사상 (Finishing / Gate Cutting)','융착','도장','에이징'],ans:1},
+      {q:'사출 성형에서 성형 사이클(Cycle Time)을 구성하는 단계로 올바른 순서는?',opts:['충전→보압→냉각→취출','냉각→충전→보압→취출','보압→충전→냉각→취출','취출→충전→보압→냉각'],ans:1},
+      {q:'금형의 파팅라인(P/L)이란 무엇인가?',opts:['상형과 하형이 맞닿는 경계면','수지가 주입되는 입구','냉각수 통로','가스 배출구'],ans:1},
+      {q:'사출 성형에서 보압(Packing Pressure)을 가하는 주된 목적은?',opts:['냉각 속도를 높이기 위해','수축에 의한 싱크마크 등을 보완하기 위해','금형 온도를 올리기 위해','취출 속도를 높이기 위해'],ans:1},
+      {q:'사출 성형 불량 중 성형품 표면에 흐름 방향으로 나타나는 물결 모양의 무늬는?',opts:['플로우 마크 (Flow Mark)','웰드라인','수축','버'],ans:1},
+      {q:'사출 완료 후 제품 취출 시 주의해야 할 사항으로 올바르지 않은 것은?',opts:['취출 로봇/이젝터 작동 확인','금형 열기 전 냉각 완료 확인','금형을 열기도 전에 급히 손으로 꺼냄','작업표준서 준수'],ans:3},
+      {q:"'백화(白化, Whitening)' 불량이 주로 발생하는 원인은?",opts:['과도한 취출력 또는 굴곡으로 인한 응력','수분 과다','금형 온도 과다','원재료 부족'],ans:1},
+      {q:'사출 성형에서 게이트(Gate)의 역할로 맞는 것은?',opts:['용융 수지를 캐비티로 유입시키는 통로','냉각수를 금형으로 순환시키는 통로','성형품을 취출하는 핀','금형 환기 통로'],ans:1},
+      {q:'다음 중 사출 성형에서 발생하는 치수 불량의 주요 원인이 아닌 것은?',opts:['금형 치수 오류','수지 수축률 차이','작업자 이름 미기재','성형 조건(온도, 압력) 변동'],ans:3},
+      {q:'사출 성형 공정에서 노즐 막힘(Nozzle Plugging)이 발생했을 때 가장 적절한 조치는?',opts:['퍼지(Purge)를 실시하여 막힘 부분 제거','금형을 강제로 분리','수지 투입량을 2배로 늘림','즉시 전원 차단 후 귀가'],ans:1},
+      {q:'사출 성형에서 성형 조건 중 사출 압력을 과도하게 높일 경우 발생할 수 있는 불량은?',opts:['버 (Flash)','미성형 (Short Shot)','은줄 (Silver Streak)','수축 (Sink Mark)'],ans:1},
+      {q:'제품 불량 발생 시 작업자가 첫 번째로 취해야 할 행동은?',opts:['즉시 라인 정지 및 담당자·관리자 보고','불량품을 양품 상자에 혼입','눈에 띄지 않게 버림','불량품을 무시하고 작업 계속'],ans:1},
+    ]
+  },
+  exam3:{
+    title:'PART 3 - 후가공 및 품질 관리',
+    questions:[
+      {q:'후가공 공정에서 도장(Painting) 전 전처리로 수행하는 탈지 처리의 목적은?',opts:['표면 유분·이물질 제거로 도료 밀착력 향상','도장 색상 선정','도장 두께 측정','금형 냉각'],ans:1},
+      {q:'초음파 융착(Ultrasonic Welding) 공정의 특징으로 올바른 것은?',opts:['열 없이 초음파 에너지로 플라스틱을 접합','수용성 접착제를 사용하여 접합','냉각 후 접합하는 방식','금속만 가능한 접합 방식'],ans:1},
+      {q:'후가공 품질 검사에서 외관 검사 기준으로 맞는 것은?',opts:['기준 샘플(한도 견본)과 비교하여 합불 판정','작업자 임의 판단으로 합불 결정','검사 없이 모두 합격 처리','무작위로 10%만 검사'],ans:1},
+      {q:"'조립 불량'의 가장 흔한 원인은?",opts:['작업표준서 미확인 및 조립 순서 오류','금형 불량','원재료 불량','도장 불량'],ans:1},
+      {q:'포장 공정에서 중요하게 관리해야 할 항목이 아닌 것은?',opts:['제품 보호 완충재 삽입','포장 단위 수량 관리','박스 외관 라벨 부착','작업자 개인 소지품 포장'],ans:4},
+      {q:'완성품 최종 검사 시 AQL(합격 품질 수준) 샘플링 검사를 실시하는 목적은?',opts:['전수 검사 대신 통계적 방법으로 품질 보증','불량품 전량 허용','검사 없이 출하','생산량 증대'],ans:1},
+      {q:'후가공 공정에서 발생한 스크랩(Scrap) 처리 방법으로 올바른 것은?',opts:['양품과 분리하여 별도 스크랩 함에 보관','양품 박스에 혼입하여 처리','그냥 작업장 바닥에 방치','임의로 외부 반출'],ans:1},
+      {q:'다음 중 치수 측정 도구와 주요 용도의 연결이 옳은 것은?',opts:['버니어캘리퍼스 - 길이·외경·내경 측정','줄자 - 두께 측정','마이크로미터 - 큰 길이 측정','하이트게이지 - 무게 측정'],ans:1},
+      {q:'트레이서빌리티(Traceability) 확보를 위해 제품에 부착·기록하는 정보가 아닌 것은?',opts:['제조 LOT 번호','제조일자','작업자 ID 또는 라인 번호','작업자 사적 연락처'],ans:4},
+      {q:'조립 공정에서 토크 렌치(Torque Wrench) 사용 목적은?',opts:['규정 토크로 체결하여 과체결·미체결 방지','제품 외관 도장','치수 측정','포장재 절단'],ans:1},
+      {q:'후가공 품질 이상 발생 시 작업자의 올바른 대응은?',opts:['즉시 작업 중단, 이상 현황 보고 및 불량품 격리','그냥 계속 작업','불량품을 적당히 수정하여 출하','퇴근 후 보고'],ans:1},
+      {q:'다음 중 작업표준서(작업지도서)에 반드시 포함되어야 하는 내용은?',opts:['작업 순서, 품질 기준, 사용 자재 및 공구','작업자 가족 정보','식단 메뉴','직원 연봉 정보'],ans:1},
+      {q:'초음파 융착 불량 중 융착 강도 부족의 주요 원인은?',opts:['출력(Amplitude) 부족 또는 융착 시간 부족','금형 과열','냉각수 과다 공급','포장재 불량'],ans:1},
+      {q:'자주검사(自主검사)의 의미로 올바른 것은?',opts:['작업자 스스로 자신의 작업 결과를 검사','외부 검사기관이 검사','품질부서만 검사','검사하지 않음'],ans:1},
+      {q:'다음 중 품질 불량 재발 방지 대책으로 가장 효과적인 것은?',opts:['근본 원인 분석 후 작업표준서 개정 및 작업자 재교육','불량을 발견한 사람에게 책임 전가','임시방편으로 불량품만 선별','생산량 감소'],ans:1},
+      {q:'후가공 공정 중 열융착(Heat Staking) 작업에서 주로 사용하는 소재는?',opts:['열가소성 플라스틱(Thermoplastic)','금속','세라믹','고무'],ans:1},
+      {q:"'공정 내 불량률'을 계산하는 공식은?",opts:['(불량 수량 ÷ 생산 수량) × 100%','(생산 수량 ÷ 불량 수량) × 100%','(불량 수량 × 생산 수량) × 100%','(생산 수량 - 불량 수량) × 100%'],ans:1},
+      {q:'후가공 공정의 품질 보증을 위한 초·중·종물 관리의 의미는?',opts:['작업 시작·중간·종료 시 대표 제품을 발췌하여 품질 확인','하루 종일 전수 검사','무작위 1개만 검사','종료 시에만 검사'],ans:1},
+      {q:'다음 중 도장 불량의 종류와 그 설명이 잘못 연결된 것은?',opts:['핀홀(Pin Hole) - 도막에 미세 구멍 발생','흘림(Sagging) - 도료가 흘러내리는 현상','뭉침(Crawling) - 도료가 균일하게 퍼지는 현상','먼지(Dust) - 도막 표면에 이물질 부착'],ans:3},
+      {q:'완성품 출하 전 최종 확인 사항으로 올바르지 않은 것은?',opts:['제품 외관 및 치수 기준 충족 확인','포장 상태 및 라벨 확인','출하 수량 확인','작업자 개인 연락처 제품에 기재'],ans:4},
+    ]
+  }
+};
+
+const WORKERS = [
+  {id:'w01',name:'김선화',team:'A LINE',empId:'26-001'},
+  {id:'w02',name:'허빈',team:'A LINE',empId:'26-002'},
+  {id:'w03',name:'정수양',team:'A LINE',empId:'26-003'},
+  {id:'w04',name:'김문련',team:'A LINE',empId:'26-004'},
+  {id:'w05',name:'왕민민',team:'A LINE',empId:'26-005'},
+  {id:'w06',name:'오춘영',team:'A LINE',empId:'26-006'},
+  {id:'w07',name:'심문유',team:'A LINE',empId:'26-007'},
+  {id:'w08',name:'홍지영',team:'A LINE',empId:'26-008'},
+  {id:'w09',name:'권해련',team:'A LINE',empId:'26-009'},
+  {id:'w10',name:'윤지화',team:'B LINE',empId:'26-010'},
+  {id:'w11',name:'서해란',team:'B LINE',empId:'26-011'},
+  {id:'w12',name:'김련옥',team:'B LINE',empId:'26-012'},
+  {id:'w13',name:'소명명',team:'B LINE',empId:'26-013'},
+  {id:'w14',name:'권여진',team:'B LINE',empId:'26-014'},
+  {id:'w15',name:'라이튀빈',team:'B LINE',empId:'26-015'},
+  {id:'w16',name:'박미란',team:'B LINE',empId:'26-016'},
+  {id:'w17',name:'진여문',team:'B LINE',empId:'26-017'},
+  {id:'w18',name:'이연홍',team:'B LINE',empId:'26-018'},
+  {id:'w19',name:'서다빈',team:'B LINE',empId:'26-019'},
+  {id:'w20',name:'김연미',team:'D LINE',empId:'26-020'},
+  {id:'w21',name:'장명',team:'D LINE',empId:'26-021'},
+  {id:'w22',name:'조병현',team:'D LINE',empId:'26-022'},
+  {id:'w23',name:'김천국',team:'D LINE',empId:'26-023'},
+  {id:'w24',name:'김은화',team:'D LINE',empId:'26-024'},
+  {id:'w25',name:'노더쪽레',team:'D LINE',empId:'26-025'},
+  {id:'w26',name:'타냐',team:'D LINE',empId:'26-026'},
+  {id:'w27',name:'강영국',team:'수리',empId:'26-027'},
+  {id:'w28',name:'박철',team:'수리',empId:'26-028'},
+  {id:'w29',name:'박남수',team:'수리',empId:'26-029'},
+  {id:'w31',name:'김춘실',team:'검사/사무',empId:'26-031'},
+  {id:'w32',name:'차향미',team:'검사/사무',empId:'26-032'},
+];
+
+// 작업자 인증서 정보 (SSC번호, 직급, 부서, 인원관리 memberId)
+const CERT_INFO = {
+  w32:{ssc:'SSC-MA-030',pos:'사원',dept:'생산조립',memberId:'mb04'},
+  w20:{ssc:'SSC-MA-031',pos:'주임',dept:'생산조립',memberId:'mb02'},
+  w27:{ssc:'SSC-MA-032',pos:'주임',dept:'생산조립',memberId:'mb18'},
+  w14:{ssc:'SSC-MA-033',pos:'사원',dept:'생산조립',memberId:'mb20'},
+  w01:{ssc:'SSC-MA-034',pos:'사원',dept:'생산조립',memberId:'mb03'},
+  w10:{ssc:'SSC-MA-035',pos:'사원',dept:'생산조립',memberId:'mb07'},
+  w23:{ssc:'SSC-MA-036',pos:'사원',dept:'생산조립',memberId:'mb06'},
+  w22:{ssc:'SSC-MA-037',pos:'사원',dept:'생산조립',memberId:'mb05'},
+  w26:{ssc:'SSC-MA-038',pos:'사원',dept:'생산조립',memberId:'mb08'},
+  w31:{ssc:'SSC-MA-040',pos:'사원',dept:'생산조립',memberId:'mb11'},
+  w04:{ssc:'SSC-MA-041',pos:'사원',dept:'생산조립',memberId:'mb12'},
+  w02:{ssc:'SSC-MA-042',pos:'사원',dept:'생산조립',memberId:'mb09'},
+  w08:{ssc:'SSC-MA-044',pos:'사원',dept:'생산조립',memberId:'mb15'},
+  w12:{ssc:'SSC-MA-045',pos:'사원',dept:'생산조립',memberId:'mb14'},
+  w28:{ssc:'SSC-MA-047',pos:'사원',dept:'생산조립',memberId:'mb17'},
+  w25:{ssc:'SSC-MA-048',pos:'사원',dept:'생산조립',memberId:'mb16'},
+  w05:{ssc:'SSC-MA-049',pos:'사원',dept:'생산조립',memberId:'mb21'},
+  w18:{ssc:'SSC-MA-050',pos:'사원',dept:'생산조립',memberId:'mb10'},
+  w11:{ssc:'SSC-MA-055',pos:'사원',dept:'생산조립',memberId:'mb22'},
+};
+
+const EVAL_FORMS = [
+  {id:'f01',title:'26년 공정 적격성 평가표 - FELT 부착',processId:'felt',type:'checklist',target:15,dept:'조립'},
+  {id:'f02',title:'26년 공정 적격성 평가표 - GREASE 도포',processId:'grease',type:'checklist',target:15,dept:'조립'},
+  {id:'f03',title:'26년 공정 적격성 평가표 - SCREW 체결',processId:'screw',type:'checklist',target:15,dept:'조립'},
+  {id:'f04',title:'26년 공정 적격성 평가표 - LASER 공정',processId:'laser',type:'checklist',target:15,dept:'조립'},
+  {id:'f05',title:'26년 공정 적격성 평가표 - 동작검사',processId:'motion',type:'checklist',target:15,dept:'조립'},
+  {id:'f06',title:'26년 공정 적격성 평가표 - 불빛검사',processId:'light',type:'checklist',target:15,dept:'조립'},
+  {id:'f07',title:'26년 공정 적격성 평가표 - 최종검사',processId:'final',type:'checklist',target:15,dept:'조립'},
+  {id:'f08',title:'자격인정 필기시험 - PART1 제조기본상식',processId:'exam1',type:'exam',target:15,dept:'조립'},
+  {id:'f09',title:'자격인정 필기시험 - PART2 사출성형품질',processId:'exam2',type:'exam',target:15,dept:'조립'},
+  {id:'f10',title:'자격인정 필기시험 - PART3 후가공·품질',processId:'exam3',type:'exam',target:15,dept:'조립'},
+];
+
+// formId → 이미지 파일명 접두어 매핑 (파일명: {접두어}{작업자명}.png)
+const IMG_PREFIX_MAP = {
+  'f01': 'FELT ',       // FELT 부착
+  'f02': 'grease ',     // GREASE 도포
+  'f03': 'screw ',      // SCREW 체결
+  'f05': '동작검사 ',   // 동작검사
+  'f06': '불빛검사 ',   // 불빛검사
+  'f07': '최종검사 ',   // 최종검사
+};
+
+// 실제 존재하는 이미지 파일 목록 (formId:작업자명 — 시스템 이름 기준)
+const KNOWN_IMGS = new Set([
+  'f01:권여진','f01:김련옥','f01:김문련','f01:김선화','f01:김연미','f01:김은화',
+  'f01:김천국','f01:김춘실','f01:노더쪽레','f01:라이튀빈','f01:박미란','f01:소명명',
+  'f01:심문유','f01:오춘영','f01:왕민민','f01:윤지화','f01:이연홍','f01:정수양',
+  'f01:조병현','f01:진여문','f01:타냐','f01:허빈',
+  'f02:김문련','f02:김선화','f02:심문유','f02:오춘영','f02:왕민민','f02:허빈','f02:홍지영',
+  'f03:강영국','f03:권여진','f03:김문련','f03:김선화','f03:김은화','f03:김천국',
+  'f03:노더쪽레','f03:박철','f03:소명명','f03:심문유','f03:오춘영','f03:왕민민','f03:윤지화','f03:이연홍','f03:조병현','f03:타냐','f03:허빈',
+  'f05:김문련','f05:김선화','f05:왕민민','f05:허빈',
+  'f06:김선화','f06:김연미','f06:노더쪽레','f06:왕민민','f06:윤지화','f06:조병현','f06:진여문','f06:타냐',
+  'f07:김련옥','f07:김선화','f07:김연미','f07:김천국','f07:김춘실','f07:노더쪽레',
+  'f07:서해란','f07:윤지화','f07:조병현','f07:타냐','f07:홍지영'
+]);
+// 시스템 이름 → 실제 파일명 별칭 (이름 표기 차이)
+const IMG_NAME_ALIAS = {'노더쪽레':'노더쪽례'};
+
+// ═══════════════════════════ STATE ═══════════════════════════
+
+let currentTab = 0;
+let currentView = 'evalList'; // evalList | workerSelect | checklist | exam | result
+let currentForm = null;
+let currentWorker = null;
+let _currentAdmin = null;
+let _workerMode = false;
+let currentEvalData = {}; // {sectionIdx: {itemIdx: score}} or {qIdx: answer}
+let monitorFilter = 'all';
+let processFilter = 'all';
+let monitorPage = 1;
+let historyTabType = 'self';
+let historyProcessFilter = 'all';
+let historyWorkerFilter = 'all';
+let _certRenderData = []; // 인쇄용 재렌더링 데이터
+const PAGE_SIZE = 8;
+
+// ═══════════════════════════ LOCALSTORAGE ═══════════════════════════
+
+function getRecords(){
+  try{ return JSON.parse(localStorage.getItem('evalRecords')||'[]'); }
+  catch(e){ return []; }
+}
+function saveRecords(r){ localStorage.setItem('evalRecords', JSON.stringify(r)); }
+
+function addRecord(rec){
+  const r = getRecords();
+  r.unshift(rec);
+  saveRecords(r);
+}
+
+function getSeedDone(){
+  return localStorage.getItem('seedDone')==='7';
+}
+
+function seedSampleData(){
+  if(getSeedDone()) return;
+  const rawRecords = [
+    // 불빛검사 (f06)
+    {fid:'f06',wid:'w10',score:76,date:'2026-01-28'},
+    {fid:'f06',wid:'w01',score:75,date:'2026-01-28'},
+    {fid:'f06',wid:'w05',score:82,date:'2026-02-16'},
+    // GREASE 도포 (f02)
+    {fid:'f02',wid:'w05',score:70,date:'2026-02-25'},
+    {fid:'f02',wid:'w06',score:72,date:'2026-03-30'},
+    {fid:'f02',wid:'w07',score:81,date:'2026-05-29'},
+    // 동작검사 (f05)
+    {fid:'f05',wid:'w05',score:89,date:'2026-01-31'},
+    {fid:'f05',wid:'w04',score:96,date:'2026-02-25'},
+    {fid:'f05',wid:'w01',score:76,date:'2026-03-30'},
+    // FELT 부착 (f01)
+    {fid:'f01',wid:'w20',score:81,date:'2026-01-29'},
+    {fid:'f01',wid:'w05',score:82,date:'2026-01-29'},
+    {fid:'f01',wid:'w13',score:81,date:'2026-02-21'},
+    {fid:'f01',wid:'w18',score:94,date:'2026-02-21'},
+    {fid:'f01',wid:'w01',score:87,date:'2026-02-21'},
+    {fid:'f01',wid:'w15',score:86,date:'2026-04-30'},
+    {fid:'f01',wid:'w16',score:85,date:'2026-05-28'},
+    // 최종검사 (f07)
+    {fid:'f07',wid:'w11',score:87,date:'2026-04-30'},
+    // SCREW 체결 (f03)
+    {fid:'f03',wid:'w28',score:71,date:'2026-02-21'},
+    {fid:'f03',wid:'w05',score:87,date:'2026-03-30'},
+    {fid:'f03',wid:'w06',score:70,date:'2026-05-28'},
+    {fid:'f03',wid:'w25',score:88,date:'2026-06-29'},
+    {fid:'f03',wid:'w26',score:88,date:'2026-06-29'},
+  ];
+  const records = [];
+  rawRecords.forEach(({fid,wid,score,date,pdfPage})=>{
+    const form = EVAL_FORMS.find(f=>f.id===fid);
+    const worker = WORKERS.find(w=>w.id===wid);
+    records.push({
+      id: `seed-${fid}-${wid}`,
+      formId: fid,
+      formTitle: form.title,
+      processId: form.processId,
+      workerId: wid,
+      workerName: worker.name,
+      workerTeam: worker.team,
+      date,
+      evaluer: '관리자',
+      score, maxScore: 100,
+      status: 'done',
+      pass: score >= 70,
+      type: form.type,
+      pdfPage: pdfPage || null,
+    });
+  });
+  // 기존 사용자 작성 기록은 보존
+  const existing = getRecords().filter(r => !r.id.startsWith('seed-'));
+  saveRecords([...records, ...existing]);
+  localStorage.setItem('seedDone','7');
+}
+
+// ═══════════════════════════ TAB NAVIGATION ═══════════════════════════
+
+function showTab(id){
+  currentTab = id;
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  const viewId = id==='users'?'tab-users': id==='personnel'?'tab-personnel': id==='history'?'tab-history': id==='criteria'?'tabcriteria':'tab'+id;
+  const v = document.getElementById(viewId);
+  if(v) v.classList.add('active');
+  document.querySelectorAll('.nav-btn-s').forEach(b=>b.classList.remove('active'));
+  const btn = document.getElementById('nav-'+id);
+  if(btn) btn.classList.add('active');
+  if(id===1) renderMonitor();
+  if(id===2) renderMatrix();
+  if(id==='users') renderUsers();
+  if(id==='history') renderHistory();
+  if(id==='criteria') renderCriteriaForms();
+  // 인원관리 하위메뉴 표시/숨김
+  document.getElementById('personnel-sub').style.display = id==='personnel' ? '' : 'none';
+
+  if(id==='personnel'){
+    const f=document.getElementById('personnelFrame');
+    if(f && (f.src||'').indexOf('인원관리')===-1){
+      f.src='_pages/인원관리.html?embed=1';
+      f.onload=()=>{ personnelTab(0); f.onload=null; };
+    } else {
+      personnelTab(0);
+    }
+  }
+  // 모바일 하단 nav 동기화
+  document.querySelectorAll('.m-nav-item').forEach(b=>b.classList.remove('active'));
+  const mb=document.getElementById('mnav-'+id);
+  if(mb) mb.classList.add('active');
+  closeDrawer();
+}
+
+function personnelTab(idx){
+  const f=document.getElementById('personnelFrame');
+  if(f && f.contentWindow) f.contentWindow.postMessage({type:'switchTab',idx},'*');
+  document.querySelectorAll('.nav-sub-item').forEach((b,i)=>b.classList.toggle('active',i===idx));
+}
+
+function toggleSidebar(){
+  const sb = document.getElementById('sidebar');
+  sb.classList.toggle('collapsed');
+  document.getElementById('sidebarCollapseBtn').textContent = sb.classList.contains('collapsed') ? '▶' : '◀';
+}
+
+// ── 모바일 드로어 ──
+function toggleDrawer(){
+  const sb=document.getElementById('sidebar');
+  const ov=document.getElementById('sidebarOverlay');
+  const open=sb.classList.toggle('drawer-open');
+  ov.classList.toggle('open', open);
+}
+function closeDrawer(){
+  document.getElementById('sidebar').classList.remove('drawer-open');
+  document.getElementById('sidebarOverlay').classList.remove('open');
+}
+function mNavActive(id){
+  document.querySelectorAll('.m-nav-item').forEach(b=>b.classList.remove('active'));
+  const btn=document.getElementById('mnav-'+id);
+  if(btn) btn.classList.add('active');
+  closeDrawer();
+}
+
+// 모바일 자동 감지
+(function detectMobile(){
+  if(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth<=768){
+    document.body.classList.add('view-mobile');
+  }
+  window.addEventListener('resize', function(){
+    if(window.innerWidth<=768) document.body.classList.add('view-mobile');
+    else if(!document.body.classList.contains('view-mobile-forced')) document.body.classList.remove('view-mobile');
+  });
+})();
+
+// ═══════════════════════════ TAB 1: EVAL ═══════════════════════════
+
+function showEvalView(name){
+  document.getElementById('evalListView').style.display = name==='evalList'?'':'none';
+  document.getElementById('workerSelectView').style.display = name==='workerSelect'?'':'none';
+  document.getElementById('checklistView').style.display = name==='checklist'?'':'none';
+  document.getElementById('examView').style.display = name==='exam'?'':'none';
+  document.getElementById('resultView').style.display = name==='result'?'':'none';
+  currentView = name;
+  document.getElementById('backBtn').style.display = name==='evalList'?'none':'';
+}
+
+function goBack(){
+  if(currentView==='workerSelect') showEvalView('evalList');
+  else if(currentView==='checklist'||currentView==='exam') showEvalView('workerSelect');
+  else if(currentView==='result') showEvalView('evalList');
+  else showEvalView('evalList');
+}
+
+function renderCriteriaForms(){
+  const tbody = document.getElementById('criteriaFormTable');
+  if(!tbody) return;
+  const typeLabel = {checklist:'체크리스트', exam:'필기시험'};
+  const typeColor = {checklist:'#1A5276', exam:'#1E8449'};
+  const typeBg = {checklist:'#EBF5FB', exam:'#D5F5E3'};
+  tbody.innerHTML = EVAL_FORMS.map((f,i)=>`
+    <tr style="${i%2===1?'background:#FAFAFA':''}">
+      <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;font-weight:600;color:#333">${f.title}</td>
+      <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0">
+        <span style="display:inline-block;padding:2px 10px;border-radius:10px;font-size:11px;font-weight:700;background:${typeBg[f.type]};color:${typeColor[f.type]}">${typeLabel[f.type]||f.type}</span>
+      </td>
+      <td style="padding:10px 14px;border-bottom:1px solid #F0F0F0;text-align:center;font-weight:700;color:#3B5679">${f.target}명</td>
+    </tr>`).join('');
+}
+
+function renderEvalList(){
+  const records = getRecords();
+  const container = document.getElementById('evalFormList');
+  container.innerHTML = EVAL_FORMS.map(form=>{
+    const done = records.filter(r=>r.formId===form.id && r.status==='done').length;
+    const pct = Math.round(done/form.target*100);
+    const fillW = Math.min(pct,100);
+    const statusClass = done>=form.target ? 'status-done' : 'status-pend';
+    const statusTxt = done>=form.target ? '완료' : '미완';
+    const barClass = done>=form.target ? 'bar-green' : done>0 ? 'bar-green' : 'bar-gray';
+    const remaining = form.target - done;
+    return `<div class="eval-item" onclick="openEvalForm('${form.id}')">
+      <div class="eval-info">
+        <div class="eval-title">${form.title}</div>
+        <div class="eval-meta">${form.dept} · ${form.type==='checklist'?'체크리스트':'필기시험'} · 대상 ${form.target}명</div>
+      </div>
+      <div class="eval-progress-wrap">
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill ${barClass}" style="width:${fillW}%">
+            ${done>0?`<span>${done}명</span>`:''}
+          </div>
+          ${remaining>0&&done>0?`<span style="position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;color:#999">${remaining}명</span>`:''}
+        </div>
+      </div>
+      <span class="eval-status ${statusClass}">${statusTxt}</span>
+    </div>`;
+  }).join('');
+}
+
+function openEvalForm(formId){
+  currentForm = EVAL_FORMS.find(f=>f.id===formId);
+  currentEvalData = {};
+  const records = getRecords();
+  const done = records.filter(r=>r.formId===formId && r.status==='done').map(r=>r.workerId);
+
+  document.getElementById('evalFormTitle').textContent = currentForm.title;
+  document.getElementById('evalFormDesc').textContent =
+    `합격 기준: 100점 만점 중 80점 이상 (각 항목별 60% 이상 필수) · ${currentForm.type==='checklist'?'실기 체크리스트 평가':'객관식 필기시험 (각 5점)'}`;
+
+  // Worker select
+  const sel = document.getElementById('workerSelect');
+  sel.innerHTML = '<option value="">-- 작업자 선택 --</option>' +
+    WORKERS.map(w=>`<option value="${w.id}" ${done.includes(w.id)?'disabled':''}>
+      ${w.name} (${w.team}·${w.empId})${done.includes(w.id)?' [완료]':''}
+    </option>`).join('');
+
+  // Default date
+  document.getElementById('evalDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('evalerName').value = '';
+
+  showEvalView('workerSelect');
+}
+
+function startEval(){
+  const workerId = document.getElementById('workerSelect').value;
+  const date = document.getElementById('evalDate').value;
+  const evaluer = document.getElementById('evalerName').value.trim();
+  if(!workerId){alert('작업자를 선택하세요');return;}
+  if(!date){alert('평가일을 입력하세요');return;}
+  if(!evaluer){alert('평가자를 입력하세요');return;}
+  currentWorker = WORKERS.find(w=>w.id===workerId);
+  if(currentForm.type==='checklist') renderChecklist(date,evaluer);
+  else renderExam(date,evaluer);
+}
+
+// ── CHECKLIST ──
+
+function renderChecklist(date, evaluer){
+  const proc = currentForm.processId;
+  const sections = CHECKLIST_SECTIONS[proc];
+  document.getElementById('clTitle').textContent = currentForm.title;
+  document.getElementById('clMeta').textContent = `배점: 0 / 100점`;
+  document.getElementById('clFormMeta').innerHTML =
+    `<span><span class="eval-meta-label">작업자:</span> ${currentWorker.name} (${currentWorker.team})</span>
+     <span><span class="eval-meta-label">사번:</span> ${currentWorker.empId}</span>
+     <span><span class="eval-meta-label">평가일:</span> ${date}</span>
+     <span><span class="eval-meta-label">평가자:</span> ${evaluer}</span>`;
+
+  currentEvalData = {date, evaluer, scores:{}};
+  sections.forEach((sec,si)=>{
+    sec.items.forEach((item,ii)=>{ currentEvalData.scores[`${si}_${ii}`] = item.max; }); // default full score
+  });
+
+  const html = sections.map((sec,si)=>`
+    <div class="score-section">
+      <div class="score-section-header">
+        <span>${sec.name}</span>
+        <span class="score-section-pts">배점: ${sec.total}점</span>
+      </div>
+      ${sec.items.map((item,ii)=>`
+        <div class="score-row">
+          <div class="score-row-name">
+            ${item.name}
+            <span class="score-row-desc">${item.desc}</span>
+          </div>
+          <div class="score-input-wrap">
+            <input type="range" class="score-slider" min="0" max="${item.max}" value="${item.max}"
+              oninput="updateScore(${si},${ii},this.value,this)" id="sl_${si}_${ii}">
+            <input type="number" class="score-input" min="0" max="${item.max}" value="${item.max}"
+              oninput="updateScore(${si},${ii},this.value,null)" id="sc_${si}_${ii}">
+            <span class="score-max">/ ${item.max}</span>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+
+  document.getElementById('clBody').innerHTML = html + `
+    <div class="total-score-bar">
+      <div>
+        <div style="font-size:13px;color:#666">합계 점수</div>
+        <div class="total-score-num" id="clTotal">100점</div>
+      </div>
+      <div>
+        <div style="font-size:13px;color:#666">합격 기준</div>
+        <div style="font-size:14px;font-weight:700">80점 이상</div>
+      </div>
+      <span id="clPassBadge" class="badge badge-pass">합격 예상</span>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="submitChecklist('${date}','${evaluer}')">평가 제출</button>
+  `;
+  updateTotalDisplay();
+  showEvalView('checklist');
+}
+
+function updateScore(si,ii,val,sliderEl){
+  const key = `${si}_${ii}`;
+  const proc = currentForm.processId;
+  const sections = CHECKLIST_SECTIONS[proc];
+  const max = sections[si].items[ii].max;
+  let v = Math.max(0, Math.min(parseInt(val)||0, max));
+  currentEvalData.scores[key] = v;
+  document.getElementById(`sc_${si}_${ii}`).value = v;
+  document.getElementById(`sl_${si}_${ii}`).value = v;
+  updateTotalDisplay();
+}
+
+function updateTotalDisplay(){
+  const total = Object.values(currentEvalData.scores).reduce((a,b)=>a+(+b),0);
+  document.getElementById('clTotal').textContent = total + '점';
+  document.getElementById('clMeta').textContent = `배점: ${total} / 100점`;
+  const badge = document.getElementById('clPassBadge');
+  if(total>=80){ badge.className='badge badge-pass'; badge.textContent='합격 예상'; }
+  else{ badge.className='badge badge-fail'; badge.textContent='불합격 예상'; }
+}
+
+function submitChecklist(date,evaluer){
+  const total = Object.values(currentEvalData.scores).reduce((a,b)=>a+(+b),0);
+  const pass = total>=80;
+  const sections = CHECKLIST_SECTIONS[currentForm.processId] || [];
+  const details = {
+    sections: sections.map((sec,si)=>({
+      name: sec.name,
+      total: sec.total,
+      items: sec.items.map((item,ii)=>({
+        name: item.name,
+        desc: item.desc,
+        max: item.max,
+        score: +(currentEvalData.scores[`${si}_${ii}`]||0)
+      }))
+    }))
+  };
+  const rec = {
+    id: `r-${Date.now()}`,
+    formId: currentForm.id,
+    formTitle: currentForm.title,
+    processId: currentForm.processId,
+    workerId: currentWorker.id,
+    workerName: currentWorker.name,
+    workerTeam: currentWorker.team,
+    date, evaluer, score: total, maxScore:100,
+    status:'done', pass, type:'checklist', details,
+  };
+  addRecord(rec);
+  showResult(total, 100, pass, date, evaluer);
+}
+
+// ── EXAM ──
+
+let examAnswers = {};
+let examSubmitted = false;
+
+function renderExam(date, evaluer){
+  const examData = EXAM_QUESTIONS[currentForm.processId];
+  document.getElementById('exTitle').textContent = currentForm.title;
+  document.getElementById('exMeta').textContent = `0 / ${examData.questions.length}문제 답변`;
+  document.getElementById('exFormMeta').innerHTML =
+    `<span><span class="eval-meta-label">작업자:</span> ${currentWorker.name} (${currentWorker.team})</span>
+     <span><span class="eval-meta-label">사번:</span> ${currentWorker.empId}</span>
+     <span><span class="eval-meta-label">평가일:</span> ${date}</span>
+     <span><span class="eval-meta-label">평가자:</span> ${evaluer}</span>`;
+
+  examAnswers = {};
+  examSubmitted = false;
+  currentEvalData = {date, evaluer};
+
+  const qs = examData.questions;
+  const html = qs.map((q,qi)=>`
+    <div class="question-block" id="qblock_${qi}">
+      <div class="question-num">${qi+1}번 (5점)</div>
+      <div class="question-text">${q.q}</div>
+      <div class="options">
+        ${q.opts.map((opt,oi)=>`
+          <button class="option-btn" id="opt_${qi}_${oi}" onclick="selectOpt(${qi},${oi+1})">
+            ${['①','②','③','④'][oi]} ${opt}
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('exBody').innerHTML = html + `
+    <div class="total-score-bar">
+      <div>
+        <div style="font-size:13px;color:#666">답변 현황</div>
+        <div class="total-score-num" id="exAnswered">0 / ${qs.length}</div>
+      </div>
+      <div>
+        <div style="font-size:13px;color:#666">합격 기준</div>
+        <div style="font-size:14px;font-weight:700">80점 이상</div>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="submitExam('${date}','${evaluer}')">시험 제출</button>
+  `;
+  showEvalView('exam');
+}
+
+function selectOpt(qi, optNum){
+  if(examSubmitted) return;
+  examAnswers[qi] = optNum;
+  const qs = EXAM_QUESTIONS[currentForm.processId].questions;
+  // reset all options in this question
+  qs[qi].opts.forEach((_,oi)=>{
+    const btn = document.getElementById(`opt_${qi}_${oi}`);
+    btn.className = 'option-btn' + (oi+1===optNum?' selected':'');
+  });
+  document.getElementById('exMeta').textContent = `${Object.keys(examAnswers).length} / ${qs.length}문제 답변`;
+  document.getElementById('exAnswered').textContent = `${Object.keys(examAnswers).length} / ${qs.length}`;
+}
+
+function submitExam(date, evaluer){
+  const qs = EXAM_QUESTIONS[currentForm.processId].questions;
+  if(Object.keys(examAnswers).length < qs.length){
+    if(!confirm(`아직 ${qs.length - Object.keys(examAnswers).length}문제가 미답변입니다. 제출하시겠습니까?`)) return;
+  }
+  examSubmitted = true;
+  let correct = 0;
+  qs.forEach((q,qi)=>{
+    const userAns = examAnswers[qi];
+    q.opts.forEach((_,oi)=>{
+      const btn = document.getElementById(`opt_${qi}_${oi}`);
+      if(!btn) return;
+      if(oi+1 === q.ans){
+        btn.classList.add('correct');
+        btn.classList.remove('selected','option-btn');
+      } else if(oi+1 === userAns && userAns !== q.ans){
+        btn.classList.add('wrong');
+        btn.classList.remove('selected');
+      }
+    });
+    if(userAns === q.ans) correct++;
+  });
+  const score = correct * 5;
+  const pass = score >= 80;
+  const details = {
+    questions: qs.map((q,qi)=>({
+      q: q.q,
+      opts: q.opts,
+      ans: q.ans,
+      userAns: examAnswers[qi] ?? null
+    }))
+  };
+  const rec = {
+    id: `r-${Date.now()}`,
+    formId: currentForm.id,
+    formTitle: currentForm.title,
+    processId: currentForm.processId,
+    workerId: currentWorker.id,
+    workerName: currentWorker.name,
+    workerTeam: currentWorker.team,
+    date, evaluer, score, maxScore:100,
+    status:'done', pass, type:'exam',
+    correct, total: qs.length, details,
+  };
+  addRecord(rec);
+  setTimeout(()=>showResult(score, 100, pass, date, evaluer, correct, qs.length), 600);
+}
+
+function showResult(score, maxScore, pass, date, evaluer, correct, total){
+  const pct = Math.round(score/maxScore*100);
+  const circleClass = pass ? 'result-pass' : 'result-fail';
+  const badgeClass = pass ? 'badge-pass' : 'badge-fail';
+  const resultTxt = pass ? '합격' : '불합격';
+  document.getElementById('resultBody').innerHTML = `
+    <div style="text-align:center;padding:20px 0">
+      <div class="result-circle ${circleClass}">
+        <div>${score}</div>
+        <div class="result-score-label">/ ${maxScore}점</div>
+      </div>
+      <div style="font-size:22px;font-weight:800;margin-bottom:8px">
+        <span class="badge ${badgeClass}" style="font-size:18px;padding:6px 20px">${resultTxt}</span>
+      </div>
+      <div style="font-size:14px;color:#666;margin-bottom:4px">합격 기준: 80점 이상</div>
+      ${correct!==undefined?`<div style="font-size:14px;color:#666">정답 ${correct} / ${total}문제 (각 5점)</div>`:''}
+    </div>
+    <div class="divider"></div>
+    <div style="font-size:13px;color:#555;line-height:2">
+      <div><strong>평가 대상:</strong> ${currentWorker.name} (${currentWorker.team} · ${currentWorker.empId})</div>
+      <div><strong>평가 항목:</strong> ${currentForm.title}</div>
+      <div><strong>평가일:</strong> ${date}</div>
+      <div><strong>평가자:</strong> ${evaluer}</div>
+    </div>
+    <div class="divider"></div>
+    ${!pass?`<div class="notice" style="background:#FDEBD0;border-color:#E67E22;color:#784212">
+      <strong>보완 필요:</strong> 60점 미만 항목에 대한 재교육 후 재평가를 실시하세요.
+    </div>`:''}
+    <button class="btn btn-primary btn-block mt-12" onclick="goBack();renderEvalList()">목록으로 돌아가기</button>
+  `;
+  showEvalView('result');
+}
+
+// ═══════════════════════════ TAB 2: MONITOR ═══════════════════════════
+
+function setMonitorFilter(f, el){
+  monitorFilter = f;
+  monitorPage = 1;
+  document.querySelectorAll('.filter-tab:not(.process-tab)').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderMonitor();
+}
+
+function setProcessFilter(f, el){
+  processFilter = f;
+  monitorPage = 1;
+  document.querySelectorAll('.process-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderMonitor();
+}
+
+function renderMonitor(){
+  const records = getRecords();
+  const search = (document.getElementById('monitorSearch')||{}).value||'';
+
+  let filtered = records.filter(r=>{
+    if(monitorFilter==='done') return r.status==='done';
+    if(monitorFilter==='pend') return r.status!=='done';
+    if(monitorFilter==='pass') return r.pass===true;
+    if(monitorFilter==='fail') return r.pass===false && r.status==='done';
+    return true;
+  });
+  if(processFilter !== 'all') filtered = filtered.filter(r=>r.processId===processFilter);
+  if(search) filtered = filtered.filter(r=>
+    r.workerName.includes(search)||r.formTitle.includes(search)||r.workerTeam.includes(search)
+  );
+
+  // Stats
+  const total = records.length;
+  const done = records.filter(r=>r.status==='done').length;
+  const pend = total - done;
+  const passCount = records.filter(r=>r.pass===true).length;
+  const passRate = done>0 ? Math.round(passCount/done*100) : 0;
+  document.getElementById('monitorStats').innerHTML = `
+    <div class="stat-card"><div class="stat-num">${total}</div><div class="stat-label">총 평가 수</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:#27AE60">${done}</div><div class="stat-label">완료</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:#E67E22">${pend}</div><div class="stat-label">미완</div></div>
+    <div class="stat-card"><div class="stat-num">${passRate}%</div><div class="stat-label">합격률</div></div>
+  `;
+
+  // Paginate
+  const totalPages = Math.max(1, Math.ceil(filtered.length/PAGE_SIZE));
+  if(monitorPage>totalPages) monitorPage=totalPages;
+  const pageData = filtered.slice((monitorPage-1)*PAGE_SIZE, monitorPage*PAGE_SIZE);
+
+  if(pageData.length===0){
+    document.getElementById('monitorList').innerHTML = '<div class="empty-msg">해당 조건의 평가 기록이 없습니다.</div>';
+  } else {
+    document.getElementById('monitorList').innerHTML = pageData.map(r=>{
+      const pct = Math.round(r.score/r.maxScore*100);
+      const barClass = r.pass ? 'bar-green' : (r.score>=60?'bar-yellow':'bar-gray');
+      const statusClass = r.pass ? 'status-done' : 'status-pend';
+      const statusTxt = r.pass ? '합격' : '불합격';
+      return `<div class="eval-item" onclick="openHistDetail('${r.id}')" style="cursor:pointer" onmouseover="this.style.background='#FAFAFA'" onmouseout="this.style.background=''">
+        <div class="eval-info">
+          <div class="eval-title">${r.workerName} <span style="font-weight:400;color:#888;font-size:12px">${r.workerTeam}</span></div>
+          <div class="eval-meta">${r.formTitle}</div>
+          <div class="eval-meta">${r.date} · 평가자: ${r.evaluer||'-'}</div>
+        </div>
+        <div class="eval-progress-wrap">
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill ${barClass}" style="width:${pct}%">
+              <span>${r.score}점</span>
+            </div>
+          </div>
+        </div>
+        <span class="eval-status ${statusClass}">${statusTxt}</span>
+      </div>`;
+    }).join('');
+  }
+
+  // Pagination
+  let paging = '';
+  if(totalPages>1){
+    paging += `<button class="page-btn" onclick="setPage(${monitorPage-1})" ${monitorPage===1?'disabled':''}>‹</button>`;
+    for(let p=1;p<=totalPages;p++){
+      paging += `<button class="page-btn ${p===monitorPage?'active':''}" onclick="setPage(${p})">${p}</button>`;
+    }
+    paging += `<button class="page-btn" onclick="setPage(${monitorPage+1})" ${monitorPage===totalPages?'disabled':''}>›</button>`;
+  }
+  document.getElementById('monitorPaging').innerHTML = paging;
+}
+
+function setPage(p){
+  const records = getRecords();
+  const totalPages = Math.max(1,Math.ceil(records.length/PAGE_SIZE));
+  if(p<1||p>totalPages) return;
+  monitorPage = p;
+  renderMonitor();
+}
+
+// ═══════════════════════════ TAB 3: MATRIX ═══════════════════════════
+
+function getSkillLevel(score){
+  if(score===null||score===undefined) return 0; // 미평가
+  if(score>=90) return 4; // 우수 (●●●)
+  if(score>=80) return 3; // 양호 (●●)
+  if(score>=60) return 2; // 조건부 (●)
+  return 1; // 불합격 (●red)
+}
+
+function renderDots(level){
+  if(level===0) return `<div class="dot-cell"><span class="dot dot-gray" title="미평가"></span></div>`;
+  if(level===4) return `<div class="dot-cell"><span class="dot dot-green"></span><span class="dot dot-green"></span><span class="dot dot-green"></span></div>`;
+  if(level===3) return `<div class="dot-cell"><span class="dot dot-green"></span><span class="dot dot-green"></span></div>`;
+  if(level===2) return `<div class="dot-cell"><span class="dot dot-yellow"></span></div>`;
+  return `<div class="dot-cell"><span class="dot dot-red"></span></div>`;
+}
+
+function renderMatrix(){
+  const records = getRecords();
+  const teamFilter = document.getElementById('teamFilter').value;
+
+  const workers = teamFilter==='all' ? WORKERS : WORKERS.filter(w=>w.team===teamFilter);
+
+  // Build score map: workerId -> processId -> score
+  const scoreMap = {};
+  records.forEach(r=>{
+    if(!scoreMap[r.workerId]) scoreMap[r.workerId] = {};
+    if(!scoreMap[r.workerId][r.processId]) scoreMap[r.workerId][r.processId] = r.score;
+    else scoreMap[r.workerId][r.processId] = Math.max(scoreMap[r.workerId][r.processId], r.score);
+  });
+
+  const procs = PROCESSES;
+  let html = `<table class="matrix-table">
+    <thead>
+      <tr>
+        <th class="worker-col">작업자 / 공정</th>
+        ${procs.map(p=>`<th>${p.short}</th>`).join('')}
+        <th>종합</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+  let prevTeam = '';
+  workers.forEach(w=>{
+    if(w.team !== prevTeam){
+      prevTeam = w.team;
+      html += `<tr><td colspan="${procs.length+2}" style="background:#EBF0F8;font-size:12px;font-weight:700;color:#3B5679;padding:6px 10px">▶ ${w.team}</td></tr>`;
+    }
+    const wScores = scoreMap[w.id]||{};
+    const levels = procs.map(p=>getSkillLevel(wScores[p.id]));
+    const evaluated = levels.filter(l=>l>0).length;
+    const avgScore = evaluated>0 ? Math.round(procs.reduce((s,p)=>{
+      const sc = wScores[p.id];
+      return s+(sc!=null?sc:0);
+    },0) / procs.length) : null;
+    const overallLevel = getSkillLevel(avgScore);
+    const hasPass = procs.some(p=>wScores[p.id]!=null && wScores[p.id]>=70);
+
+    html += `<tr>
+      <td class="worker-name">${w.name}<br><span style="font-size:10px;color:#999;font-weight:400">${w.empId}</span>${hasPass?`<br><button onclick="openCertificates('${w.id}')" style="margin-top:4px;font-size:10px;padding:2px 7px;background:#EBF0F8;border:1px solid #A8BDD4;border-radius:3px;cursor:pointer;color:#3B5679;white-space:nowrap">📜 인증서</button>`:''}</td>
+      ${procs.map((_,i)=>`<td>${renderDots(levels[i])}</td>`).join('')}
+      <td>${evaluated>0?renderDots(overallLevel):`<div class="dot-cell"><span style="color:#CCC;font-size:11px">-</span></div>`}</td>
+    </tr>`;
+  });
+
+  html += `</tbody></table>`;
+  document.getElementById('matrixWrap').innerHTML = html;
+}
+
+// ═══════════════════════════ CERTIFICATE GENERATION ═══════════════════════════
+
+function drawCertificate(canvas, {worker, certInfo, processName, grade, hireYear, photoImg, validYear}){
+  const ctx = canvas.getContext('2d');
+  // 논리 좌표는 항상 480×680 기준 — 실제 캔버스 크기에 따라 scale
+  const W = 480, H = 680;
+  ctx.save();
+  ctx.scale(canvas.width/W, canvas.height/H);
+  const blue = '#1B4F8A';
+  const red  = '#CC2222';
+  const F = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+
+  // ── 배경 ──
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, W, H);
+
+  // ── 이중 테두리 ──
+  ctx.strokeStyle = blue; ctx.lineWidth = 4;
+  ctx.strokeRect(10, 10, W-20, H-20);
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(19, 19, W-38, H-38);
+  // 모서리 다이아몬드
+  [[14,14],[W-14,14],[14,H-14],[W-14,H-14]].forEach(([cx,cy])=>{
+    ctx.fillStyle = blue;
+    ctx.beginPath();
+    ctx.moveTo(cx,cy-7); ctx.lineTo(cx+7,cy); ctx.lineTo(cx,cy+7); ctx.lineTo(cx-7,cy);
+    ctx.closePath(); ctx.fill();
+  });
+
+  // ── 제목 ──
+  ctx.fillStyle = '#111111';
+  ctx.font = `bold 32px ${F}`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('사  내  자  격  인  증  서', W/2, 62);
+
+  // ── 해당분야 ──
+  ctx.fillStyle = blue;
+  ctx.font = `16px ${F}`;
+  ctx.fillText('해당분야  :  ' + processName, W/2, 95);
+
+  // ── 구분선 ──
+  ctx.strokeStyle = '#CCCCCC'; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(28,110); ctx.lineTo(W-28,110); ctx.stroke();
+
+  // ── 사진 영역 (좌) ──
+  const px=30, py=118, pw=155, ph=178;
+  if(photoImg){
+    const sr = photoImg.width/photoImg.height, dr = pw/ph;
+    let sx=0,sy=0,sw=photoImg.width,sh=photoImg.height;
+    if(sr>dr){ sw=photoImg.height*dr; sx=(photoImg.width-sw)/2; }
+    else { sh=photoImg.width/dr; sy=(photoImg.height-sh)/2; }
+    ctx.drawImage(photoImg,sx,sy,sw,sh,px,py,pw,ph);
+    ctx.strokeStyle='#BBBBBB'; ctx.lineWidth=1;
+    ctx.strokeRect(px,py,pw,ph);
+  } else {
+    // 그리드 플레이스홀더 (사진 없을 때)
+    ctx.strokeStyle='#CCCCCC'; ctx.lineWidth=0.7;
+    ctx.strokeRect(px,py,pw,ph);
+    for(let i=1;i<6;i++){
+      const ly=py+(ph/6)*i;
+      ctx.beginPath(); ctx.moveTo(px,ly); ctx.lineTo(px+pw,ly); ctx.stroke();
+    }
+    for(let i=1;i<3;i++){
+      const lx=px+(pw/3)*i;
+      ctx.beginPath(); ctx.moveTo(lx,py); ctx.lineTo(lx,py+ph); ctx.stroke();
+    }
+    // 사진 등록 힌트
+    ctx.fillStyle='#BBBBBB'; ctx.font=`12px ${F}`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('📷 클릭하여', px+pw/2, py+ph/2-9);
+    ctx.fillText('사진 등록', px+pw/2, py+ph/2+9);
+  }
+
+  // ── 정보 (우) ──
+  const ix=200, iy=130, rowH=42;
+  [
+    ['인 증 번 호', certInfo.ssc],
+    ['부  서  명',  certInfo.dept],
+    ['직        급', certInfo.pos],
+    ['성        명', worker.name],
+  ].forEach(([label,val],i)=>{
+    const y = iy + i*rowH;
+    ctx.fillStyle='#444'; ctx.font=`13px ${F}`;
+    ctx.textAlign='left'; ctx.textBaseline='middle';
+    ctx.fillText(label+' :', ix, y);
+    ctx.fillStyle='#111'; ctx.font=`14px ${F}`;
+    ctx.fillText(val, ix+108, y);
+  });
+
+  // ── 보유등급 ──
+  const gy = py+ph+26;
+  ctx.textAlign='right'; ctx.fillStyle=blue;
+  ctx.font=`14px ${F}`; ctx.textBaseline='middle';
+  ctx.fillText('보유등급 :', W/2, gy);
+  ctx.textAlign='left'; ctx.fillStyle=red;
+  ctx.font=`bold 32px ${F}`;
+  ctx.fillText(grade, W/2+10, gy+4);
+
+  // ── 구분선 2 ──
+  ctx.strokeStyle='#CCCCCC'; ctx.lineWidth=0.8;
+  const dv2 = gy+28;
+  ctx.beginPath(); ctx.moveTo(28,dv2); ctx.lineTo(W-28,dv2); ctx.stroke();
+
+  // ── 본문 ──
+  const lm=34, bty=dv2+32;
+  ctx.fillStyle='#222'; ctx.font=`15px ${F}`;
+  ctx.textAlign='left'; ctx.textBaseline='middle';
+  ctx.fillText('위  사람은  교육훈련관리규정(  SSC-MA-05  )', lm, bty);
+
+  // 2번째 줄: "의거에 따라  [공정명(파랑)]  으로서의"
+  ctx.fillText('의거에  따라', lm, bty+32);
+  ctx.fillStyle=blue; ctx.textAlign='center';
+  ctx.fillText(processName, W/2, bty+32);
+  ctx.fillStyle='#222'; ctx.textAlign='right';
+  ctx.fillText('으로서의', W-lm, bty+32);
+
+  ctx.textAlign='left';
+  ctx.fillText('자격이  부여되었음을  인정함.', lm, bty+64);
+
+  // ── 회사명 ──
+  ctx.fillStyle='#111'; ctx.font=`bold 15px ${F}`;
+  ctx.textAlign='center';
+  ctx.fillText('신성오토텍㈜    대표이사    김승규', W/2, bty+114);
+
+  // ── 유효기간 ──
+  if(validYear){
+    ctx.fillStyle=blue; ctx.font=`12px ${F}`;
+    ctx.fillText(`발급일자 : ${validYear}년  01월01일          유효일자 : ${validYear}년  12월31일`, W/2, bty+140);
+  } else {
+    ctx.fillStyle='#CC2222'; ctx.font=`bold 11px ${F}`;
+    ctx.fillText('※ 금년도 자체평가 미실시', W/2, bty+132);
+    ctx.fillStyle='#666'; ctx.font=`11px ${F}`;
+    ctx.fillText('자체평가 완료 후 유효기간이 자동 부여됩니다.', W/2, bty+150);
+  }
+
+  // ── 입사년도 박스 ──
+  const hireText = '입사년도 :      ' + (hireYear||'') + '      년';
+  const tw = ctx.measureText(hireText).width;
+  const bx = W/2-tw/2-12, byw = bty+165;
+  ctx.fillStyle='#FFFFFF';
+  ctx.fillRect(bx, byw-15, tw+24, 24);
+  ctx.strokeStyle=blue; ctx.lineWidth=1;
+  ctx.strokeRect(bx, byw-15, tw+24, 24);
+  ctx.fillStyle=blue; ctx.textBaseline='middle';
+  ctx.fillText(hireText, W/2, byw-3);
+
+  ctx.restore();
+}
+
+function _compressCertPhoto(file){
+  return new Promise(resolve=>{
+    const reader=new FileReader();
+    reader.onload=e=>{
+      const img=new Image();
+      img.onload=()=>{
+        const cv=document.createElement('canvas');
+        cv.width=430; cv.height=430;
+        const ctx2=cv.getContext('2d');
+        const sr=img.width/img.height;
+        let sx=0,sy=0,sw=img.width,sh=img.height;
+        if(sr>1){sw=img.height;sx=(img.width-sw)/2;}
+        else{sh=img.width;sy=(img.height-sh)/2;}
+        ctx2.drawImage(img,sx,sy,sw,sh,0,0,430,430);
+        resolve(cv.toDataURL('image/jpeg',0.75));
+      };
+      img.src=e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function openCertificates(wid){
+  const worker=WORKERS.find(w=>w.id===wid);
+  if(!worker) return;
+  const certInfo=CERT_INFO[wid];
+  if(!certInfo){ alert('인증서 정보가 없습니다.'); return; }
+
+  const records=getRecords();
+  const procMap={};
+  records.forEach(r=>{
+    if(r.workerId===wid && r.score>=70){
+      if(!procMap[r.processId] || r.score>procMap[r.processId].score)
+        procMap[r.processId]=r;
+    }
+  });
+  const passed=Object.values(procMap);
+  if(passed.length===0){ alert('합격한 공정이 없습니다.'); return; }
+
+  // 공정 순서대로 정렬
+  const _procOrder=['felt','grease','screw','laser','motion','light','final'];
+  passed.sort((a,b)=>{
+    const ia=_procOrder.indexOf(a.processId), ib=_procOrder.indexOf(b.processId);
+    return (ia<0?99:ia)-(ib<0?99:ib);
+  });
+
+  // 현재 연도 자체평가 이력 확인 → 유효기간 연도 결정
+  const _thisYear = new Date().getFullYear();
+  const _hasSelfEval = records.some(r=>
+    r.workerId===wid &&
+    r.evaluer==='자체평가' &&
+    r.date && r.date.startsWith(String(_thisYear))
+  );
+  const validYear = _hasSelfEval ? _thisYear : null;
+
+  // 입사년도
+  let hireYear='';
+  try{
+    const members=JSON.parse(localStorage.getItem('im_members')||'[]');
+    const m=members.find(m=>m.id===certInfo.memberId);
+    if(m && m.joinDate) hireYear=new Date(m.joinDate).getFullYear();
+  }catch(e){}
+
+  // 사진 로드
+  async function loadPhoto(){
+    const url=certInfo.memberId ? localStorage.getItem('member_photo_'+certInfo.memberId) : null;
+    if(!url) return null;
+    return new Promise(resolve=>{
+      const img=new Image();
+      img.onload=()=>resolve(img);
+      img.onerror=()=>resolve(null);
+      img.src=url;
+    });
+  }
+  let photoImg=await loadPhoto();
+
+  const container=document.getElementById('certCanvasContainer');
+  document.getElementById('certModalTitle').textContent=worker.name+' 작업자 인증서 ('+passed.length+'개 공정)';
+  container.innerHTML='';
+  _certRenderData=[];
+
+  const _certModalEl = document.getElementById('certModal');
+
+  function _attachPhotoUpload(cv){
+    cv.addEventListener('mousemove', e=>{
+      const r=cv.getBoundingClientRect();
+      const bx=(e.clientX-r.left)*(480/r.width), by=(e.clientY-r.top)*(680/r.height);
+      cv.style.cursor=(bx>=30&&bx<=185&&by>=118&&by<=296)?'pointer':'default';
+    });
+    cv.addEventListener('click', e=>{
+      if(!certInfo.memberId) return;
+      const r=cv.getBoundingClientRect();
+      const bx=(e.clientX-r.left)*(480/r.width), by=(e.clientY-r.top)*(680/r.height);
+      if(bx<30||bx>185||by<118||by>296) return;
+      const inp=document.createElement('input');
+      inp.type='file'; inp.accept='image/*';
+      inp.style.cssText='position:fixed;top:-200px;left:-200px;width:1px;height:1px;opacity:0';
+      document.body.appendChild(inp);
+      inp.onchange=async ev=>{
+        document.body.removeChild(inp);
+        const file=ev.target.files[0]; if(!file) return;
+        const dataUrl=await _compressCertPhoto(file);
+        localStorage.setItem('member_photo_'+certInfo.memberId, dataUrl);
+        const img=new Image();
+        img.onload=()=>{
+          _certRenderData.forEach((opts,idx)=>{
+            opts.photoImg=img;
+            const c=container.querySelectorAll('canvas')[idx];
+            if(c) drawCertificate(c, opts);
+          });
+          _certModalEl.focus();
+        };
+        img.src=dataUrl;
+      };
+      const refocus=()=>{ setTimeout(()=>{ _certModalEl.focus(); }, 150); window.removeEventListener('focus', refocus); };
+      window.addEventListener('focus', refocus);
+      inp.click();
+    });
+  }
+
+  // 합격 공정별 캔버스 생성
+  passed.forEach(rec=>{
+    const proc=PROCESSES.find(p=>p.id===rec.processId);
+    const grade=rec.score>=80?'A':rec.score>=70?'B':'C';
+    const procName=proc?proc.name:rec.processId;
+    const renderOpts={worker, certInfo, processName:procName, grade, hireYear, photoImg, validYear};
+    _certRenderData.push(renderOpts);
+
+    const wrap=document.createElement('div');
+    wrap.style.cssText='display:inline-flex;flex-direction:column;align-items:center;gap:8px';
+
+    const label=document.createElement('div');
+    label.style.cssText='font-size:11px;font-weight:700;color:#1B4F8A;background:#EBF5FB;border-radius:4px;padding:3px 10px;width:100%;text-align:center;box-sizing:border-box';
+    label.textContent=procName;
+    wrap.appendChild(label);
+
+    const cv=document.createElement('canvas');
+    cv.width=480; cv.height=680;
+    cv.style.cssText='width:100%;max-width:320px;border-radius:4px;box-shadow:0 2px 14px rgba(0,0,0,.18)';
+    drawCertificate(cv, renderOpts);
+    _attachPhotoUpload(cv);
+
+    const dlBtn=document.createElement('button');
+    dlBtn.style.cssText='font-size:12px;padding:5px 14px;background:#1D6F42;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600';
+    dlBtn.textContent='⬇ 다운로드';
+    dlBtn.onclick=(()=>{
+      const _cv=cv, _name=worker.name+'_'+procName+'_인증서.png';
+      return ()=>{ const a=document.createElement('a'); a.download=_name; a.href=_cv.toDataURL('image/png'); a.click(); };
+    })();
+
+    wrap.appendChild(cv);
+    wrap.appendChild(dlBtn);
+    container.appendChild(wrap);
+  });
+
+  document.getElementById('certModal').style.display='flex';
+  document.body.style.overflow='hidden';
+  setTimeout(()=>{ document.getElementById('certModal').focus(); }, 50);
+}
+
+function closeCertModal(){
+  document.getElementById('certModal').style.display='none';
+  document.body.style.overflow='';
+}
+
+async function printCertificates(){
+  if(!_certRenderData.length) return;
+  // A4 @ 150dpi = 1240×1754px (480:680 비율과 거의 동일)
+  const dataUrls=[];
+  for(const opts of _certRenderData){
+    const cv=document.createElement('canvas');
+    cv.width=1240; cv.height=1754;
+    drawCertificate(cv, opts);
+    dataUrls.push(cv.toDataURL('image/png'));
+  }
+  const pages=dataUrls.map(url=>`<div class="p"><img src="${url}"></div>`).join('');
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>인증서 인쇄</title>
+<style>
+@page{size:A4 portrait;margin:10mm}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#fff}
+.p{width:190mm;height:277mm;display:flex;align-items:center;justify-content:center;page-break-after:always;break-after:page}
+.p:last-child{page-break-after:auto;break-after:auto}
+img{width:190mm;height:auto;display:block}
+</style></head><body>${pages}
+<script>window.addEventListener('load',function(){setTimeout(function(){window.print();},400)});<\/script>
+</body></html>`;
+  const w=window.open('','_blank');
+  if(!w){ alert('팝업이 차단되었습니다. 팝업 허용 후 다시 시도해 주세요.'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+}
+
+// ═══════════════════════════ INIT ═══════════════════════════
+
+seedSampleData();
+renderEvalList();
+window.addEventListener('load', authInit);
+
+// 부모 프레임에서 paste 감지
+document.addEventListener('paste', function(e){
+  const cd = e.clipboardData;
+  if(!cd) return;
+  let file = null;
+  if(cd.items){ for(let i=0;i<cd.items.length;i++){ if(cd.items[i].type.startsWith('image/')){file=cd.items[i].getAsFile();break;} } }
+  if(!file && cd.files && cd.files.length>0 && cd.files[0].type.startsWith('image/')) file=cd.files[0];
+  if(!file) return;
+
+  // 인증서 모달이 열려 있으면 → 사진 업로드/덮어쓰기
+  const certModal = document.getElementById('certModal');
+  if(certModal && certModal.style.display==='flex' && _certRenderData.length){
+    e.preventDefault();
+    const opts = _certRenderData[0];
+    if(!opts || !opts.certInfo || !opts.certInfo.memberId) return;
+    _compressCertPhoto(file).then(dataUrl=>{
+      localStorage.setItem('member_photo_'+opts.certInfo.memberId, dataUrl);
+      const img=new Image();
+      img.onload=()=>{
+        const container=document.getElementById('certCanvasContainer');
+        _certRenderData.forEach((o,idx)=>{
+          o.photoImg=img;
+          const c=container.querySelectorAll('canvas')[idx];
+          if(c) drawCertificate(c, o);
+        });
+      };
+      img.src=dataUrl;
+    });
+    return;
+  }
+
+  // 그 외 → 인원관리 iframe으로 전달
+  const f = document.getElementById('personnelFrame');
+  if(!f || !f.contentWindow) return;
+  e.preventDefault();
+  const reader = new FileReader();
+  reader.onload = function(ev){ f.contentWindow.postMessage({type:'pasteImage', dataUrl: ev.target.result}, '*'); };
+  reader.readAsDataURL(file);
+});
+
+// ═══════════════════════════ AUTH ═══════════════════════════
+async function _hashPw(pw){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function _getAccounts(){ return JSON.parse(localStorage.getItem('eval_accounts')||'[]'); }
+function _saveAccounts(arr){ localStorage.setItem('eval_accounts',JSON.stringify(arr)); }
+function _fillRemembered(){
+  const remEmail = localStorage.getItem('eval_remember_email');
+  const remPw = localStorage.getItem('eval_remember_pw');
+  if(remEmail){
+    document.getElementById('authEmail').value = remEmail;
+    document.getElementById('authRemember').checked = true;
+  }
+  if(remPw){ document.getElementById('authPassword').value = remPw; }
+}
+
+async function authInit(){
+  // 기본 관리자 계정 초기화 (최초 1회)
+  if(_getAccounts().length === 0){
+    const pwHash = await _hashPw('jxy0830!');
+    _saveAccounts([{id:'admin-1', name:'시스템관리자', email:'kulhyang0117@gmail.com', pwHash, role:'admin', status:'approved', createdAt:new Date().toISOString()}]);
+  }
+
+  const sel = document.getElementById('authWorkerName');
+  WORKERS.forEach(w=>{
+    const opt = document.createElement('option');
+    opt.value = w.id;
+    opt.textContent = w.name + ' (' + w.team + ')';
+    sel.appendChild(opt);
+  });
+  const saved = sessionStorage.getItem('eval_session');
+  if(saved){
+    try{
+      _currentAdmin = JSON.parse(saved);
+      document.getElementById('authOverlay').style.display = 'none';
+      _updateAuthBar();
+      return;
+    }catch(e){ sessionStorage.removeItem('eval_session'); }
+  }
+  document.getElementById('authOverlay').style.display = 'flex';
+  _fillRemembered();
+}
+
+function switchAuthMode(idx){
+  document.getElementById('authModeTab0').classList.toggle('active', idx===0);
+  document.getElementById('authModeTab1').classList.toggle('active', idx===1);
+  document.getElementById('authSelfBody').style.display = idx===0 ? '' : 'none';
+  document.getElementById('authAdminBody').style.display = idx===1 ? '' : 'none';
+}
+
+function startSelfEval(){
+  const wid = document.getElementById('authWorkerName').value;
+  const errEl = document.getElementById('authSelfErr');
+  if(!wid){ errEl.textContent='이름을 선택하세요.'; errEl.style.display='block'; return; }
+  errEl.style.display = 'none';
+  const worker = WORKERS.find(w=>w.id===wid);
+  sessionStorage.setItem('self_eval_worker', JSON.stringify(worker));
+  _workerMode = true;
+  document.getElementById('authOverlay').style.display = 'none';
+  openPanel('_pages/자체평가_시험지.html', '📝 자체평가 · ' + worker.name);
+}
+
+async function authLogin(){
+  const email = (document.getElementById('authEmail').value||'').trim();
+  const pw = document.getElementById('authPassword').value||'';
+  const errEl = document.getElementById('authError');
+  const showErr = msg=>{ errEl.textContent=msg; errEl.style.display='block'; };
+  if(!email||!pw){ showErr('이메일과 비밀번호를 입력하세요.'); return; }
+  const accounts = _getAccounts();
+  const account = accounts.find(a=>a.email===email);
+  if(!account){ showErr('이메일 또는 비밀번호가 올바르지 않습니다.'); return; }
+  if(account.status==='pending'){ showErr('승인 대기 중입니다. 관리자 승인 후 로그인 가능합니다.'); return; }
+  if(account.status==='rejected'){ showErr('가입이 거절된 계정입니다.'); return; }
+  showErr('확인 중...');
+  const pwHash = await _hashPw(pw);
+  if(account.pwHash!==pwHash){ showErr('이메일 또는 비밀번호가 올바르지 않습니다.'); return; }
+  _currentAdmin = account;
+  sessionStorage.setItem('eval_session', JSON.stringify(account));
+  if(document.getElementById('authRemember').checked){
+    localStorage.setItem('eval_remember_email', email);
+    localStorage.setItem('eval_remember_pw', pw);
+  } else {
+    localStorage.removeItem('eval_remember_email');
+    localStorage.removeItem('eval_remember_pw');
+  }
+  document.getElementById('authOverlay').style.display = 'none';
+  errEl.style.display = 'none';
+  _updateAuthBar();
+}
+
+async function authSignup(){
+  const name = (document.getElementById('suName').value||'').trim();
+  const team = (document.getElementById('suTeam').value||'').trim();
+  const email = (document.getElementById('suEmail').value||'').trim();
+  const pw = document.getElementById('suPassword').value||'';
+  const code = (document.getElementById('suCode').value||'').trim();
+  const errEl = document.getElementById('suError');
+  const showErr = msg=>{ errEl.textContent=msg; errEl.style.display='block'; };
+  if(!name||!team||!email||!pw){ showErr('모든 항목을 입력하세요.'); return; }
+  if(pw.length<6){ showErr('비밀번호는 6자 이상이어야 합니다.'); return; }
+  const accounts = _getAccounts();
+  const isFirst = accounts.length===0;
+  if(!isFirst){
+    const inviteCode = localStorage.getItem('eval_invite_code')||'EVAL2026';
+    if(code!==inviteCode){ showErr('초대코드가 올바르지 않습니다.'); return; }
+  }
+  if(accounts.find(a=>a.email===email)){ showErr('이미 등록된 이메일입니다.'); return; }
+  const pwHash = await _hashPw(pw);
+  accounts.push({id:Date.now().toString(), name, team, email, pwHash, role:isFirst?'admin':'user', status:isFirst?'approved':'pending', createdAt:new Date().toISOString()});
+  _saveAccounts(accounts);
+  alert(isFirst ? '관리자 계정이 생성되었습니다.' : '가입 신청이 완료되었습니다.\n관리자 승인 후 로그인 가능합니다.');
+  _updateUsersBadge();
+  authShowLogin();
+}
+
+function authLogout(){
+  if(!confirm('로그아웃 하시겠습니까?')) return;
+  _currentAdmin = null;
+  sessionStorage.removeItem('eval_session');
+  document.getElementById('authUserBar').style.display = 'none';
+  document.getElementById('authError').style.display = 'none';
+  authShowLogin();
+  document.getElementById('authOverlay').style.display = 'flex';
+  _fillRemembered();
+}
+
+function authShowLogin(){
+  document.getElementById('authLoginPanel').style.display = '';
+  document.getElementById('authSignupPanel').style.display = 'none';
+}
+function authShowSignup(){
+  document.getElementById('authLoginPanel').style.display = 'none';
+  document.getElementById('authSignupPanel').style.display = '';
+  document.getElementById('suError').style.display = 'none';
+}
+function _updateAuthBar(){
+  if(!_currentAdmin) return;
+  document.getElementById('authUserBar').style.display = 'flex';
+  document.getElementById('authUserName').textContent = _currentAdmin.name + ' (' + (_currentAdmin.role==='admin'?'관리자':'일반') + ')';
+  const isAdmin = _currentAdmin.role === 'admin';
+  const isSysAdmin = _currentAdmin.id === 'admin-1';
+  const isAssemblyTeam = (_currentAdmin.team||'').includes('조립');
+  if(isAdmin){
+    document.getElementById('nav-users').style.display = '';
+    document.getElementById('mnav-users').style.display = '';
+  }
+  if(isSysAdmin || (isAdmin && isAssemblyTeam)){
+    document.getElementById('nav-personnel').style.display = '';
+    document.getElementById('mnav-personnel').style.display = '';
+  }
+  _updateUsersBadge();
+}
+
+function _updateUsersBadge(){
+  const pending = _getAccounts().filter(a=>a.status==='pending').length;
+  const badge = document.getElementById('usersBadge');
+  if(badge){ badge.style.display = pending>0?'':'none'; badge.textContent = pending; }
+}
+
+// ═══════════════════════════ 평가 이력 ═══════════════════════════
+function switchHistoryTab(type){
+  historyTabType = type;
+  historyProcessFilter = 'all';
+  historyWorkerFilter = 'all';
+  document.getElementById('htype-self').classList.toggle('active', type==='self');
+  document.getElementById('htype-admin').classList.toggle('active', type==='admin');
+  document.getElementById('historyCardTitle').textContent = type==='self' ? '자체평가 이력' : '관리자 평가 이력';
+  const searchEl = document.getElementById('historySearch');
+  if(searchEl) searchEl.value = '';
+  renderHistory();
+}
+
+function _buildHistoryFilterOptions(baseRecords){
+  // 공정 목록
+  const procSel = document.getElementById('historyProcessFilter');
+  if(procSel){
+    const curProc = procSel.value;
+    const procs = [...new Map(baseRecords.map(r=>[r.formId, r.formTitle])).entries()];
+    procs.sort((a,b)=>a[1].localeCompare(b[1]));
+    procSel.innerHTML = '<option value="all">전체 공정</option>' +
+      procs.map(([id,title])=>`<option value="${id}"${id===curProc?' selected':''}>${title}</option>`).join('');
+    historyProcessFilter = procSel.value;
+  }
+  // 작업자 목록
+  const wkrSel = document.getElementById('historyWorkerFilter');
+  if(wkrSel){
+    const curWkr = wkrSel.value;
+    const workers = [...new Map(baseRecords.map(r=>[r.workerId||r.workerName, r.workerName])).entries()];
+    workers.sort((a,b)=>(a[1]||'').localeCompare(b[1]||''));
+    wkrSel.innerHTML = '<option value="all">전체 작업자</option>' +
+      workers.map(([id,name])=>`<option value="${id}"${id===curWkr?' selected':''}>${name}</option>`).join('');
+    historyWorkerFilter = wkrSel.value;
+  }
+}
+
+function renderHistory(){
+  const type = historyTabType;
+  const searchEl = document.getElementById('historySearch');
+  const search = ((searchEl && searchEl.value)||'').trim().toLowerCase();
+
+  // 탭 기본 필터 (자체평가 / 관리자평가)
+  const baseRecords = getRecords().filter(r=> type==='self' ? r.evaluer==='자체평가' : r.evaluer!=='자체평가');
+
+  // 드롭다운 옵션 갱신
+  _buildHistoryFilterOptions(baseRecords);
+
+  // 현재 선택값 읽기
+  const procSel = document.getElementById('historyProcessFilter');
+  const wkrSel  = document.getElementById('historyWorkerFilter');
+  const procVal = procSel ? procSel.value : 'all';
+  const wkrVal  = wkrSel  ? wkrSel.value  : 'all';
+
+  let records = baseRecords;
+  if(procVal !== 'all') records = records.filter(r=>r.formId===procVal);
+  if(wkrVal  !== 'all') records = records.filter(r=>(r.workerId||r.workerName)===wkrVal);
+  if(search) records = records.filter(r=>
+    (r.workerName||'').toLowerCase().includes(search) ||
+    (r.formTitle||'').toLowerCase().includes(search)
+  );
+  // 날짜 최신순 정렬
+  records.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+
+  const countEl = document.getElementById('historyCount');
+  if(countEl) countEl.textContent = `총 ${records.length}건`;
+
+  const bodyEl = document.getElementById('historyBody');
+  if(!bodyEl) return;
+
+  if(!records.length){
+    bodyEl.innerHTML = '<div class="empty-msg">저장된 이력이 없습니다.</div>';
+    return;
+  }
+
+  const isAdmin = _currentAdmin && _currentAdmin.role==='admin';
+  const rows = records.map(r=>{
+    const passHtml = r.pass
+      ? '<span class="badge badge-pass">합격</span>'
+      : '<span class="badge badge-fail">불합격</span>';
+    const scoreColor = r.pass ? '#27AE60' : '#C0392B';
+    const delBtn = isAdmin
+      ? `<button onclick="deleteHistoryRecord('${r.id}')" style="background:none;border:1px solid #E74C3C;color:#E74C3C;border-radius:5px;padding:3px 8px;font-size:11px;cursor:pointer;white-space:nowrap">삭제</button>`
+      : '';
+    let typeBadge = '';
+    if(!r.details){
+      typeBadge = KNOWN_IMGS.has(r.formId+':'+r.workerName)
+        ? ' <span style="font-size:10px;color:#1A5276;background:#EBF5FB;border-radius:4px;padding:1px 6px" title="이미지 연결됨">🖼 이미지</span>'
+        : ' <span style="font-size:10px;color:#aaa;background:#F8F9FA;border-radius:4px;padding:1px 5px" title="이미지 없음">이미지</span>';
+    }
+    return `<tr style="border-bottom:1px solid #F0F0F0">
+      <td style="padding:9px 12px;font-size:12px;white-space:nowrap;color:#666">${r.date||'-'}</td>
+      <td style="padding:9px 12px;font-size:13px;font-weight:700">${r.workerName||'-'}</td>
+      <td style="padding:9px 12px;font-size:12px;color:#666">${r.workerTeam||'-'}</td>
+      <td style="padding:9px 12px;font-size:12px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span onclick="openHistDetail('${r.id}')" style="cursor:pointer;color:#3B5679;text-decoration:underline;font-weight:600" title="클릭하여 상세 보기">${r.formTitle||'-'}</span>${typeBadge}</td>
+      <td style="padding:9px 12px;font-size:13px;font-weight:800;color:${scoreColor};white-space:nowrap">${r.score}점</td>
+      <td style="padding:9px 12px">${passHtml}</td>
+      <td style="padding:9px 12px;font-size:12px;color:#666">${r.evaluer||'-'}</td>
+      ${isAdmin ? `<td style="padding:9px 12px">${delBtn}</td>` : ''}
+    </tr>`;
+  }).join('');
+
+  const adminTh = isAdmin ? '<th style="padding:9px 12px;font-size:12px;border-bottom:2px solid #EEE"></th>' : '';
+  bodyEl.innerHTML = `
+    <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+      <table style="width:100%;border-collapse:collapse;min-width:500px">
+        <thead>
+          <tr style="background:#F8F9FA">
+            <th style="padding:9px 12px;font-size:12px;text-align:left;border-bottom:2px solid #EEE;white-space:nowrap">평가일</th>
+            <th style="padding:9px 12px;font-size:12px;text-align:left;border-bottom:2px solid #EEE">작업자</th>
+            <th style="padding:9px 12px;font-size:12px;text-align:left;border-bottom:2px solid #EEE">팀</th>
+            <th style="padding:9px 12px;font-size:12px;text-align:left;border-bottom:2px solid #EEE">평가명</th>
+            <th style="padding:9px 12px;font-size:12px;text-align:left;border-bottom:2px solid #EEE">점수</th>
+            <th style="padding:9px 12px;font-size:12px;text-align:left;border-bottom:2px solid #EEE">결과</th>
+            <th style="padding:9px 12px;font-size:12px;text-align:left;border-bottom:2px solid #EEE">평가자</th>
+            ${adminTh}
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+function deleteHistoryRecord(id){
+  if(!confirm('이 평가 이력을 삭제하시겠습니까?')) return;
+  saveRecords(getRecords().filter(r=>r.id!==id));
+  renderHistory();
+}
+
+function openHistDetail(id){
+  const rec = getRecords().find(r=>r.id===id);
+  if(!rec) return;
+  // 상세 데이터 없는 이력 → 이미지 있으면 바로 오픈
+  if(!rec.details && KNOWN_IMGS.has(rec.formId+':'+rec.workerName)){
+    const fileName = IMG_NAME_ALIAS[rec.workerName] || rec.workerName;
+    const imgUrl = IMG_PREFIX_MAP[rec.formId] + fileName + '.png';
+    openPanel(imgUrl, '🖼 ' + rec.formTitle + ' · ' + rec.workerName);
+    return;
+  }
+  // 헤더
+  document.getElementById('hdTitle').textContent = rec.formTitle || '-';
+  document.getElementById('hdMeta').innerHTML =
+    `<span>작업자: <b>${rec.workerName}</b> (${rec.workerTeam})</span>` +
+    `<span>평가일: ${rec.date}</span>` +
+    `<span>평가자: ${rec.evaluer}</span>`;
+  // 점수 바
+  const passHtml = rec.pass
+    ? '<span class="badge badge-pass" style="font-size:13px;padding:4px 14px">합격</span>'
+    : '<span class="badge badge-fail" style="font-size:13px;padding:4px 14px">불합격</span>';
+  document.getElementById('hdScoreBar').innerHTML =
+    `<span class="hd-score-num">${rec.score}점</span>` +
+    `<span style="font-size:13px;color:#888">/ ${rec.maxScore||100}점 &nbsp;(합격기준 ${rec.type==='checklist'?80:80}점)</span>` +
+    `<span style="margin-left:auto">${passHtml}</span>`;
+  // 본문
+  const bodyEl = document.getElementById('hdBody');
+  if(rec.details && rec.type==='checklist'){
+    _renderHdChecklist(bodyEl, rec);
+  } else if(rec.details && rec.type==='exam'){
+    _renderHdExam(bodyEl, rec);
+  } else {
+    _renderHdPdf(bodyEl, rec);
+  }
+  document.getElementById('histDetailModal').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+
+function closeHistDetail(){
+  document.getElementById('histDetailModal').style.display = 'none';
+  document.body.style.overflow = '';
+}
+
+function _renderHdChecklist(bodyEl, rec){
+  const html = rec.details.sections.map(sec=>{
+    const secTotal = sec.items.reduce((a,item)=>a+item.score, 0);
+    const rows = sec.items.map(item=>{
+      const pct = item.max > 0 ? Math.round(item.score/item.max*100) : 0;
+      const color = pct>=80 ? '#27AE60' : pct>=60 ? '#E67E22' : '#E74C3C';
+      return `<div class="hd-item-row">
+        <div class="hd-item-name">
+          <div style="font-weight:600">${item.name}</div>
+          <div style="font-size:11px;color:#999;margin-top:2px">${item.desc}</div>
+        </div>
+        <div class="hd-item-score" style="color:${color}">${item.score} <span style="font-size:11px;font-weight:400;color:#aaa">/ ${item.max}</span></div>
+        <div style="width:70px;background:#EEE;border-radius:10px;height:8px;overflow:hidden;flex-shrink:0">
+          <div style="height:100%;width:${pct}%;background:${color};border-radius:10px"></div>
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="hd-sec-header">${sec.name}<span style="font-size:12px;color:#888">${secTotal} / ${sec.total}점</span></div>
+            <div style="border:1px solid #EEE;border-radius:8px;overflow:hidden;margin-bottom:4px">${rows}</div>`;
+  }).join('');
+  bodyEl.innerHTML = html || '<div class="empty-msg">상세 데이터가 없습니다.</div>';
+}
+
+function _renderHdExam(bodyEl, rec){
+  const qs = rec.details.questions || [];
+  const html = qs.map((q,qi)=>{
+    const userAns = q.userAns;
+    const isCorrect = userAns === q.ans;
+    const noAnswer = userAns === null || userAns === undefined;
+    const cls = noAnswer ? 'q-noanswer' : isCorrect ? 'q-correct' : 'q-wrong';
+    const icon = noAnswer ? '⬜ 미답변' : isCorrect ? '✅ 정답' : '❌ 오답';
+    const opts = q.opts.map((opt,oi)=>{
+      let optCls = '';
+      if(oi+1 === q.ans) optCls = 'opt-correct';
+      else if(oi+1 === userAns && !isCorrect) optCls = 'opt-wrong';
+      return `<div class="hd-opt ${optCls}">${oi+1}. ${opt}${oi+1===q.ans?' ✓':''}</div>`;
+    }).join('');
+    return `<div class="hd-q-block ${cls}">
+      <div class="hd-q-num">Q${qi+1} &nbsp;${icon}</div>
+      <div class="hd-q-text">${q.q}</div>
+      <div class="hd-q-opts">${opts}</div>
+    </div>`;
+  }).join('');
+  const correctCount = qs.filter(q=>q.userAns===q.ans).length;
+  bodyEl.innerHTML = `
+    <div style="background:#F8F9FA;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;display:flex;gap:16px;flex-wrap:wrap">
+      <span>총 문항: <b>${qs.length}문제</b></span>
+      <span>정답: <b style="color:#27AE60">${correctCount}문제</b></span>
+      <span>오답: <b style="color:#E74C3C">${qs.length-correctCount}문제</b></span>
+    </div>
+    ${html}`;
+}
+
+function _renderHdPdf(bodyEl, rec){
+  bodyEl.innerHTML = `
+    <div class="notice" style="text-align:center;color:#aaa;padding:24px 0">
+      연결된 평가 이미지가 없습니다.
+    </div>`;
+}
+
+function exportHistoryExcel(){
+  const type = historyTabType;
+  const searchEl = document.getElementById('historySearch');
+  const search = ((searchEl && searchEl.value)||'').trim().toLowerCase();
+  const procSel = document.getElementById('historyProcessFilter');
+  const wkrSel  = document.getElementById('historyWorkerFilter');
+  const procVal = procSel ? procSel.value : 'all';
+  const wkrVal  = wkrSel  ? wkrSel.value  : 'all';
+  let records = getRecords().filter(r=> type==='self' ? r.evaluer==='자체평가' : r.evaluer!=='자체평가');
+  if(procVal !== 'all') records = records.filter(r=>r.formId===procVal);
+  if(wkrVal  !== 'all') records = records.filter(r=>(r.workerId||r.workerName)===wkrVal);
+  if(search) records = records.filter(r=>
+    (r.workerName||'').toLowerCase().includes(search) ||
+    (r.formTitle||'').toLowerCase().includes(search)
+  );
+  records.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+
+  if(!records.length){ alert('다운로드할 이력이 없습니다.'); return; }
+
+  const headers = ['평가일','작업자','팀','평가명','점수','합격여부','평가자'];
+  const rows = records.map(r=>[
+    r.date||'',
+    r.workerName||'',
+    r.workerTeam||'',
+    r.formTitle||'',
+    r.score,
+    r.pass ? '합격' : '불합격',
+    r.evaluer||''
+  ]);
+
+  const csv = [headers, ...rows].map(row=>
+    row.map(cell=>`"${String(cell).replace(/"/g,'""')}"`).join(',')
+  ).join('\r\n');
+
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const today = new Date().toISOString().slice(0,10).replace(/-/g,'');
+  const typeName = type==='self' ? '자체평가' : '관리자평가';
+  a.href = url;
+  a.download = `평가이력_${typeName}_${today}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ═══════════════════════════ 회원관리 ═══════════════════════════
+function renderUsers(){
+  const accounts = _getAccounts();
+  const pending = accounts.filter(a=>a.status==='pending').length;
+  const pb = document.getElementById('pendingBadge');
+  if(pb){ pb.style.display=pending>0?'':'none'; pb.textContent=`대기 ${pending}명`; }
+  _updateUsersBadge();
+
+  const statusLbl = {approved:'승인',pending:'대기',rejected:'거절'};
+  const statusColor = {approved:'#27AE60',pending:'#E67E22',rejected:'#E74C3C'};
+
+  document.getElementById('userListContainer').innerHTML = accounts.length===0
+    ? '<div class="empty-msg">등록된 회원이 없습니다.</div>'
+    : `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead><tr style="background:#4A6C94;color:#fff">
+        <th style="padding:9px 12px;text-align:left">팀</th>
+        <th style="padding:9px 12px;text-align:left">이름</th>
+        <th style="padding:9px 12px;text-align:left">이메일</th>
+        <th style="padding:9px 12px;text-align:center">권한</th>
+        <th style="padding:9px 12px;text-align:center">상태</th>
+        <th style="padding:9px 12px;text-align:center">가입일</th>
+        <th style="padding:9px 12px;text-align:center">관리</th>
+      </tr></thead>
+      <tbody>${accounts.map(a=>`
+        <tr style="border-bottom:1px solid #F0F0F0">
+          <td style="padding:8px 12px;color:#555;font-size:12px">${a.team||'-'}</td>
+          <td style="padding:8px 12px;font-weight:600">${a.name}</td>
+          <td style="padding:8px 12px;color:#666;font-size:12px">${a.email}</td>
+          <td style="padding:8px 12px;text-align:center"><span style="background:#EBF0F8;color:#3B5679;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">${a.role==='admin'?'관리자':'일반'}</span></td>
+          <td style="padding:8px 12px;text-align:center;font-weight:700;color:${statusColor[a.status]||'#888'}">${statusLbl[a.status]||a.status}</td>
+          <td style="padding:8px 12px;text-align:center;color:#888;font-size:12px">${a.createdAt?a.createdAt.slice(0,10):'-'}</td>
+          <td style="padding:8px 12px;text-align:center">
+            ${a.status==='pending'?`
+              <button onclick="approveUser('${a.id}')" style="background:#27AE60;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;margin-right:4px;font-family:inherit">승인</button>
+              <button onclick="rejectUser('${a.id}')" style="background:#E74C3C;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;font-family:inherit">거절</button>
+            `:''}
+            ${a.status==='approved'&&a.id!=='admin-1'?`
+              <button onclick="deleteUser('${a.id}')" style="background:#95A5A6;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;font-family:inherit">삭제</button>
+            `:''}
+            ${a.id==='admin-1'?'<span style="color:#CCC;font-size:11px">시스템</span>':''}
+          </td>
+        </tr>`).join('')}
+      </tbody></table></div>`;
+}
+
+function approveUser(id){
+  const acc = _getAccounts();
+  const a = acc.find(x=>x.id===id);
+  if(a){ a.status='approved'; _saveAccounts(acc); renderUsers(); }
+}
+function rejectUser(id){
+  if(!confirm('이 회원 가입을 거절하시겠습니까?')) return;
+  const acc = _getAccounts();
+  const a = acc.find(x=>x.id===id);
+  if(a){ a.status='rejected'; _saveAccounts(acc); renderUsers(); }
+}
+function deleteUser(id){
+  if(!confirm('이 회원을 삭제하시겠습니까?')) return;
+  _saveAccounts(_getAccounts().filter(x=>x.id!==id));
+  renderUsers();
+}
+
+// ═══════════════════════════ IFRAME PANEL ═══════════════════════════
+function openPanel(url, title){
+  document.getElementById('panelTitle').textContent = title || url;
+  const isImg = /\.(png|jpe?g|gif|webp)(\?|$)/i.test(url);
+  const iframeEl = document.getElementById('panelIframe');
+  const imgView  = document.getElementById('panelImgView');
+  const imgEl    = document.getElementById('panelImg');
+  if(isImg){
+    iframeEl.src = ''; iframeEl.style.display = 'none';
+    imgEl.src = url;
+    imgView.style.display = 'flex';
+  } else {
+    imgView.style.display = 'none'; imgEl.src = '';
+    iframeEl.style.display = '';
+    iframeEl.src = url;
+  }
+  document.getElementById('panelOverlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closePanel(){
+  document.getElementById('panelOverlay').classList.remove('open');
+  document.getElementById('panelIframe').src = '';
+  document.getElementById('panelIframe').style.display = '';
+  document.getElementById('panelImgView').style.display = 'none';
+  document.getElementById('panelImg').src = '';
+  document.body.style.overflow = '';
+  if (_workerMode && !_currentAdmin) {
+    _workerMode = false;
+    sessionStorage.removeItem('self_eval_worker');
+    document.getElementById('authOverlay').style.display = 'flex';
+  }
+}
+</script>
+
+<div class="panel-overlay" id="panelOverlay">
+  <div class="panel-bar">
+    <span class="panel-bar-title" id="panelTitle"></span>
+    <button class="panel-close" onclick="closePanel()">✕</button>
+  </div>
+  <iframe class="panel-iframe" id="panelIframe" src=""></iframe>
+  <div class="panel-imgview" id="panelImgView"><img id="panelImg" src="" alt="평가 이미지"></div>
+</div>
+
+<!-- ═══ AUTH OVERLAY ═══ -->
+<div id="authOverlay" class="auth-overlay" style="display:none">
+  <div class="auth-box">
+    <div class="auth-top">
+      <div class="auth-top-title">작업자 숙련도 평가</div>
+      <div class="auth-top-sub">조립팀 · 26년 공정 적격성 평가</div>
+    </div>
+    <div class="auth-mode-tabs">
+      <div class="auth-mode-tab active" id="authModeTab0" onclick="switchAuthMode(0)">📝 자체평가</div>
+      <div class="auth-mode-tab" id="authModeTab1" onclick="switchAuthMode(1)">🔐 관리자 로그인</div>
+    </div>
+
+    <!-- 자체평가 모드 -->
+    <div id="authSelfBody" class="auth-body">
+      <div style="font-size:13px;color:#666;line-height:1.6;margin-bottom:14px">본인 이름을 선택하고 자체평가를 시작하세요.</div>
+      <label class="auth-label" style="margin-top:0">이름 선택</label>
+      <select id="authWorkerName" class="auth-input">
+        <option value="">-- 이름 선택 --</option>
+      </select>
+      <div id="authSelfErr" class="auth-err"></div>
+      <button class="auth-btn-main" onclick="startSelfEval()">자체평가 시작 →</button>
+    </div>
+
+    <!-- 관리자 로그인 모드 -->
+    <div id="authAdminBody" class="auth-body" style="display:none">
+      <div id="authLoginPanel">
+        <label class="auth-label" style="margin-top:0">이메일</label>
+        <input id="authEmail" type="email" class="auth-input" placeholder="이메일 주소">
+        <label class="auth-label">비밀번호</label>
+        <input id="authPassword" type="password" class="auth-input" placeholder="비밀번호" onkeydown="if(event.key==='Enter')authLogin()">
+        <div style="display:flex;align-items:center;gap:7px;margin-top:10px">
+          <input type="checkbox" id="authRemember" style="width:16px;height:16px;accent-color:#3B5679;cursor:pointer;flex-shrink:0">
+          <label for="authRemember" style="font-size:12px;color:#666;cursor:pointer;user-select:none">로그인 정보 저장</label>
+        </div>
+        <div id="authError" class="auth-err"></div>
+        <button class="auth-btn-main" onclick="authLogin()">로그인</button>
+        <div class="auth-link" onclick="authShowSignup()">회원가입</div>
+      </div>
+      <div id="authSignupPanel" style="display:none">
+        <label class="auth-label" style="margin-top:0">이름</label>
+        <input id="suName" type="text" class="auth-input" placeholder="이름 입력">
+        <label class="auth-label">팀</label>
+        <input id="suTeam" type="text" class="auth-input" placeholder="소속 팀 입력 (예: 조립팀)">
+        <label class="auth-label">이메일</label>
+        <input id="suEmail" type="email" class="auth-input" placeholder="이메일 주소">
+        <label class="auth-label">비밀번호 (6자 이상)</label>
+        <input id="suPassword" type="password" class="auth-input" placeholder="비밀번호">
+        <label class="auth-label">초대코드 <span style="font-weight:400;color:#999">(첫 가입 시 불필요)</span></label>
+        <input id="suCode" type="password" class="auth-input" placeholder="초대코드 입력">
+        <div id="suError" class="auth-err"></div>
+        <button class="auth-btn-main" onclick="authSignup()">가입</button>
+        <div class="auth-link" onclick="authShowLogin()">← 로그인으로 돌아가기</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ 평가 이력 디테일 모달 ═══ -->
+<div id="histDetailModal" style="display:none" class="hd-overlay" onclick="if(event.target===this)closeHistDetail()">
+  <div class="hd-box">
+    <div class="hd-head">
+      <div class="hd-head-info">
+        <div class="hd-head-title" id="hdTitle"></div>
+        <div class="hd-head-meta" id="hdMeta"></div>
+      </div>
+      <button class="hd-close" onclick="closeHistDetail()">✕</button>
+    </div>
+    <div class="hd-score-bar" id="hdScoreBar"></div>
+    <div class="hd-body" id="hdBody"></div>
+  </div>
+</div>
+
+<!-- ═══ 공정별 인증서 생성 모달 ═══ -->
+<div id="certModal" tabindex="-1" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:3100;align-items:center;justify-content:center;outline:none" onclick="if(event.target===this)closeCertModal()">
+  <div style="background:#fff;border-radius:12px;padding:24px;max-width:95vw;max-height:92vh;overflow-y:auto;width:860px;box-shadow:0 8px 40px rgba(0,0,0,.3)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #eee">
+      <h3 id="certModalTitle" style="font-size:16px;font-weight:700;color:#1B4F8A;margin:0"></h3>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button onclick="printCertificates()" style="font-size:13px;padding:6px 16px;background:#1B4F8A;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600">🖨 A4 인쇄</button>
+        <button onclick="closeCertModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#666;padding:4px 8px">✕</button>
+      </div>
+    </div>
+    <div id="certCanvasContainer" style="display:flex;flex-wrap:wrap;justify-content:center;gap:16px"></div>
+  </div>
+</div>
+
+<!-- ── 모바일 하단 네비게이션 ── -->
+<div class="m-bottom-nav" id="mBottomNav">
+  <div class="m-bottom-nav-scroll">
+    <button class="m-nav-item active" id="mnav-0" onclick="showTab(0);mNavActive(0)"><span class="mni">📋</span>평가 진행</button>
+    <button class="m-nav-item" id="mnav-1" onclick="showTab(1);mNavActive(1)"><span class="mni">📊</span>모니터링</button>
+    <button class="m-nav-item" id="mnav-2" onclick="showTab(2);mNavActive(2)"><span class="mni">🗂</span>라인 배치</button>
+    <button class="m-nav-item" id="mnav-history" onclick="showTab('history');mNavActive('history')"><span class="mni">📁</span>평가 이력</button>
+    <button class="m-nav-item" id="mnav-personnel" onclick="showTab('personnel');mNavActive('personnel')" style="display:none"><span class="mni">👥</span>인원관리</button>
+    <button class="m-nav-item" id="mnav-users" style="display:none" onclick="showTab('users');mNavActive('users')"><span class="mni">🔑</span>회원관리</button>
+  </div>
+</div>
+
+</body>
+</html>
