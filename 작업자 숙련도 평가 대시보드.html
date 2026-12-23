@@ -323,6 +323,7 @@ body.view-mobile .matrix-table th{top:52px}
 .hd-pdf-open{background:var(--navy);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:.15s}
 .hd-pdf-open:hover{background:var(--navy-dark)}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
@@ -1088,11 +1089,78 @@ const PAGE_SIZE = 8;
 
 // ═══════════════════════════ LOCALSTORAGE ═══════════════════════════
 
+// ── SUPABASE ──
+const _SB_URL = 'https://mbbzerxdyxiiwfmvbfns.supabase.co';
+const _SB_KEY = 'sb_publishable_Vc23ndUGNPrz4NdtvXeR8g_JB1qHY5K';
+const _sb = (typeof supabase !== 'undefined') ? supabase.createClient(_SB_URL, _SB_KEY) : null;
+
+async function _sbSyncRecords(records){
+  if(!_sb || !records.length) return;
+  try{
+    await _sb.from('skill_eval_records').upsert(records.map(r=>({
+      id: r.id, form_id: r.formId||null, form_title: r.formTitle||null,
+      process_id: r.processId||null, worker_id: r.workerId||null,
+      worker_name: r.workerName||null, worker_team: r.workerTeam||null,
+      date: r.date||null, evaluer: r.evaluer||null,
+      score: r.score||0, max_score: r.maxScore||100,
+      status: r.status||'done', pass: !!r.pass, type: r.type||null,
+      pdf_page: r.pdfPage||null,
+      details: r.details ? JSON.stringify(r.details) : null
+    })));
+  }catch(e){ console.warn('SB records sync:', e.message); }
+}
+
+async function _sbSyncAccounts(accounts){
+  if(!_sb || !accounts.length) return;
+  try{
+    await _sb.from('skill_eval_accounts').upsert(accounts.map(a=>({
+      id: a.id, name: a.name, team: a.team||null, email: a.email,
+      pw_hash: a.pwHash, role: a.role||'user',
+      status: a.status||'pending', created_at: a.createdAt||new Date().toISOString()
+    })));
+  }catch(e){ console.warn('SB accounts sync:', e.message); }
+}
+
+async function loadFromSupabase(){
+  if(!_sb) return;
+  try{
+    const {data:recs, error:re} = await _sb.from('skill_eval_records').select('*');
+    if(!re && recs && recs.length){
+      const mapped = recs.map(r=>({
+        id:r.id, formId:r.form_id, formTitle:r.form_title,
+        processId:r.process_id, workerId:r.worker_id,
+        workerName:r.worker_name, workerTeam:r.worker_team,
+        date:r.date, evaluer:r.evaluer,
+        score:r.score, maxScore:r.max_score,
+        status:r.status, pass:r.pass, type:r.type,
+        pdfPage:r.pdf_page,
+        details: r.details ? (typeof r.details==='string'?JSON.parse(r.details):r.details) : null
+      }));
+      const local = getRecordsRaw().filter(l=>!mapped.find(m=>m.id===l.id));
+      localStorage.setItem('evalRecords', JSON.stringify([...mapped,...local]));
+    }
+    const {data:accs, error:ae} = await _sb.from('skill_eval_accounts').select('*');
+    if(!ae && accs && accs.length){
+      localStorage.setItem('eval_accounts', JSON.stringify(accs.map(a=>({
+        id:a.id, name:a.name, team:a.team, email:a.email,
+        pwHash:a.pw_hash, role:a.role, status:a.status, createdAt:a.created_at
+      }))));
+    }
+  }catch(e){ console.warn('Supabase load failed:', e.message); }
+}
+
+function getRecordsRaw(){
+  try{ return JSON.parse(localStorage.getItem('evalRecords')||'[]'); }
+  catch(e){ return []; }
+}
 function getRecords(){
   try{ return JSON.parse(localStorage.getItem('evalRecords')||'[]'); }
   catch(e){ return []; }
 }
-function saveRecords(r){ localStorage.setItem('evalRecords', JSON.stringify(r)); }
+function saveRecords(r){
+  localStorage.setItem('evalRecords', JSON.stringify(r));
+  _sbSyncRecords(r);
+}
 
 function addRecord(rec){
   const r = getRecords();
@@ -2106,8 +2174,7 @@ img{width:190mm;height:auto;display:block}
 
 // ═══════════════════════════ INIT ═══════════════════════════
 
-seedSampleData();
-renderEvalList();
+loadFromSupabase().then(()=>{ seedSampleData(); renderEvalList(); });
 window.addEventListener('load', authInit);
 
 // 부모 프레임에서 paste 감지
@@ -2156,7 +2223,10 @@ async function _hashPw(pw){
   return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 function _getAccounts(){ return JSON.parse(localStorage.getItem('eval_accounts')||'[]'); }
-function _saveAccounts(arr){ localStorage.setItem('eval_accounts',JSON.stringify(arr)); }
+function _saveAccounts(arr){
+  localStorage.setItem('eval_accounts', JSON.stringify(arr));
+  _sbSyncAccounts(arr);
+}
 function _fillRemembered(){
   const remEmail = localStorage.getItem('eval_remember_email');
   const remPw = localStorage.getItem('eval_remember_pw');
