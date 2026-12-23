@@ -2680,7 +2680,15 @@ function renderUsers(){
           <td style="padding:8px 12px;color:#555;font-size:12px">${a.team||'-'}</td>
           <td style="padding:8px 12px;font-weight:600">${a.name}</td>
           <td style="padding:8px 12px;color:#666;font-size:12px">${a.email}</td>
-          <td style="padding:8px 12px;text-align:center"><span style="background:#EBF0F8;color:#3B5679;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">${a.role==='admin'?'관리자':'일반'}</span></td>
+          <td style="padding:8px 12px;text-align:center">
+            ${_currentAdmin&&_currentAdmin.id==='admin-1'&&a.id!=='admin-1'
+              ? `<select onchange="changeUserRole('${a.id}',this.value)" style="font-size:12px;padding:3px 6px;border:1px solid #D9E3EF;border-radius:6px;background:#fff;cursor:pointer;font-family:inherit;color:#3B5679;font-weight:600">
+                  <option value="user" ${a.role!=='admin'?'selected':''}>일반</option>
+                  <option value="admin" ${a.role==='admin'?'selected':''}>관리자</option>
+                </select>`
+              : `<span style="background:#EBF0F8;color:#3B5679;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">${a.role==='admin'?'관리자':'일반'}</span>`
+            }
+          </td>
           <td style="padding:8px 12px;text-align:center;font-weight:700;color:${statusColor[a.status]||'#888'}">${statusLbl[a.status]||a.status}</td>
           <td style="padding:8px 12px;text-align:center;color:#888;font-size:12px">${a.createdAt?a.createdAt.slice(0,10):'-'}</td>
           <td style="padding:8px 12px;text-align:center">
@@ -2697,6 +2705,11 @@ function renderUsers(){
       </tbody></table></div>`;
 }
 
+function changeUserRole(id, role){
+  const acc = _getAccounts();
+  const a = acc.find(x=>x.id===id);
+  if(a){ a.role=role; _saveAccounts(acc); renderUsers(); }
+}
 function approveUser(id){
   const acc = _getAccounts();
   const a = acc.find(x=>x.id===id);
