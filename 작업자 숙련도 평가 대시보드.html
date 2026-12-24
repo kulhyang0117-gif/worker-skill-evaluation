@@ -1249,7 +1249,10 @@ function showTab(id){
   if(btn) btn.classList.add('active');
   if(id===1) renderMonitor();
   if(id===2) renderMatrix();
-  if(id==='users'){ renderUsers(); _refreshAccountsFromSupabase(); }
+  if(id==='users'){
+    document.getElementById('userListContainer').innerHTML = '<div class="empty-msg">동기화 중...</div>';
+    _refreshAccountsFromSupabase();
+  }
   if(id==='history') renderHistory();
   if(id==='criteria') renderCriteriaForms();
   // 인원관리 하위메뉴 표시/숨김
@@ -2711,7 +2714,7 @@ function exportHistoryExcel(){
 
 // ═══════════════════════════ 회원관리 ═══════════════════════════
 async function _refreshAccountsFromSupabase(){
-  if(!_sb) return;
+  if(!_sb){ renderUsers(); return; }
   try{
     const {data:accs, error:ae} = await _sb.from('skill_eval_accounts').select('*');
     if(!ae && accs && accs.length){
@@ -2722,9 +2725,9 @@ async function _refreshAccountsFromSupabase(){
         perms:(()=>{try{return JSON.parse(a.perms||'[]');}catch(e){return[];}})()
       }))));
       accs.forEach(a=>{ if(a.photo) localStorage.setItem('member_photo_'+a.id, a.photo); });
-      renderUsers();
     }
   }catch(e){ console.warn('refresh accounts failed:', e); }
+  renderUsers();
 }
 
 function togglePerm(userId, perm, checked){
