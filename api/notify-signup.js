@@ -23,11 +23,12 @@ module.exports = async function handler(req, res) {
 
   try {
     await transporter.sendMail({
-      from: `"작업자 평가 시스템" <${process.env.SMTP_USER}>`,
+      from: `=?UTF-8?B?${Buffer.from('작업자 평가 시스템').toString('base64')}?= <${process.env.SMTP_USER}>`,
       to: process.env.NOTIFY_EMAIL,
-      subject: '작업자 숙련도 평가 대시보드 신규회원 등록 알림',
+      subject: `=?UTF-8?B?${Buffer.from('작업자 숙련도 평가 대시보드 신규회원 등록 알림').toString('base64')}?=`,
       text: `${team || ''}팀 ${name}님이 신규 회원가입 신청이 있습니다.`,
-      html: `<p><b>${team || ''}팀 ${name}님</b>이 신규 회원가입 신청이 있습니다.</p><p>대시보드에 접속하여 승인해 주세요.</p>`,
+      html: `<meta charset="UTF-8"><p><b>${team || ''}팀 ${name}님</b>이 신규 회원가입 신청이 있습니다.</p><p>대시보드에 접속하여 승인해 주세요.</p>`,
+      encoding: 'base64',
     });
     res.status(200).json({ ok: true });
   } catch (e) {
