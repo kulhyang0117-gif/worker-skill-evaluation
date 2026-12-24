@@ -1112,15 +1112,23 @@ async function _sbSyncRecords(records){
 
 async function _sbSyncAccounts(accounts){
   if(!_sb || !accounts.length) return;
+  const rows = accounts.map(a=>({
+    id: a.id, name: a.name, team: a.team||null, email: a.email,
+    pw_hash: a.pwHash, role: a.role||'user',
+    status: a.status||'pending', created_at: a.createdAt||new Date().toISOString(),
+    photo: a.photo||null,
+    perms: JSON.stringify(a.perms||[])
+  }));
   try{
-    await _sb.from('skill_eval_accounts').upsert(accounts.map(a=>({
-      id: a.id, name: a.name, team: a.team||null, email: a.email,
-      pw_hash: a.pwHash, role: a.role||'user',
-      status: a.status||'pending', created_at: a.createdAt||new Date().toISOString(),
-      photo: a.photo||null,
-      perms: JSON.stringify(a.perms||[])
-    })));
-  }catch(e){ console.warn('SB accounts sync:', e.message); }
+    await _sb.from('skill_eval_accounts').upsert(rows);
+  }catch(e){
+    // perms 컬럼 없을 경우 fallback: perms 제외하고 재시도
+    try{
+      await _sb.from('skill_eval_accounts').upsert(rows.map(r=>{
+        const {perms,...rest}=r; return rest;
+      }));
+    }catch(e2){ console.warn('SB accounts sync failed:', e2.message); }
+  }
 }
 
 async function loadFromSupabase(){
