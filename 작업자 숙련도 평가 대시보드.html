@@ -2204,7 +2204,15 @@ async function _migratePhotosToSupabase(){
   if(changed) _saveAccounts(acc);
 }
 
-loadFromSupabase().then(()=>{ seedSampleData(); renderEvalList(); _migratePhotosToSupabase(); _refreshAccountsFromSupabase(); });
+loadFromSupabase().then(async ()=>{
+  seedSampleData();
+  renderEvalList();
+  _migratePhotosToSupabase();
+  // Supabase가 비어있을 경우 로컬 계정을 Supabase로 업로드
+  const localAccs = _getAccounts();
+  if(localAccs.length > 0) await _sbSyncAccounts(localAccs);
+  _refreshAccountsFromSupabase();
+});
 window.addEventListener('load', authInit);
 
 // 부모 프레임에서 paste 감지
