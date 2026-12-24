@@ -1117,7 +1117,8 @@ async function _sbSyncAccounts(accounts){
       id: a.id, name: a.name, team: a.team||null, email: a.email,
       pw_hash: a.pwHash, role: a.role||'user',
       status: a.status||'pending', created_at: a.createdAt||new Date().toISOString(),
-      photo: a.photo||null
+      photo: a.photo||null,
+      perms: JSON.stringify(a.perms||[])
     })));
   }catch(e){ console.warn('SB accounts sync:', e.message); }
 }
@@ -1145,7 +1146,8 @@ async function loadFromSupabase(){
       localStorage.setItem('eval_accounts', JSON.stringify(accs.map(a=>({
         id:a.id, name:a.name, team:a.team, email:a.email,
         pwHash:a.pw_hash, role:a.role, status:a.status, createdAt:a.created_at,
-        photo:a.photo||null
+        photo:a.photo||null,
+        perms:(()=>{try{return JSON.parse(a.perms||'[]');}catch(e){return[];}})()
       }))));
       accs.forEach(a=>{ if(a.photo) localStorage.setItem('member_photo_'+a.id, a.photo); });
     }
@@ -1247,7 +1249,7 @@ function showTab(id){
   if(btn) btn.classList.add('active');
   if(id===1) renderMonitor();
   if(id===2) renderMatrix();
-  if(id==='users') renderUsers();
+  if(id==='users'){ renderUsers(); _refreshAccountsFromSupabase(); }
   if(id==='history') renderHistory();
   if(id==='criteria') renderCriteriaForms();
   // 인원관리 하위메뉴 표시/숨김
@@ -2393,8 +2395,9 @@ function _updateAuthBar(){
     document.getElementById('nav-users').style.display = '';
     document.getElementById('mnav-users').style.display = '';
   }
-  const isApproved = _currentAdmin.status === 'approved';
-  if(isApproved){
+  const perms = Array.isArray(_currentAdmin.perms) ? _currentAdmin.perms : [];
+  const hasPersonnel = isSysAdmin || perms.includes('personnel');
+  if(hasPersonnel){
     document.getElementById('nav-personnel').style.display = '';
     document.getElementById('mnav-personnel').style.display = '';
   }
@@ -2685,6 +2688,39 @@ function exportHistoryExcel(){
 }
 
 // ═══════════════════════════ 회원관리 ═══════════════════════════
+async function _refreshAccountsFromSupabase(){
+  if(!_sb) return;
+  try{
+    const {data:accs, error:ae} = await _sb.from('skill_eval_accounts').select('*');
+    if(!ae && accs && accs.length){
+      localStorage.setItem('eval_accounts', JSON.stringify(accs.map(a=>({
+        id:a.id, name:a.name, team:a.team, email:a.email,
+        pwHash:a.pw_hash, role:a.role, status:a.status, createdAt:a.created_at,
+        photo:a.photo||null,
+        perms:(()=>{try{return JSON.parse(a.perms||'[]');}catch(e){return[];}})()
+      }))));
+      accs.forEach(a=>{ if(a.photo) localStorage.setItem('member_photo_'+a.id, a.photo); });
+      renderUsers();
+    }
+  }catch(e){ console.warn('refresh accounts failed:', e); }
+}
+
+function togglePerm(userId, perm, checked){
+  const acc = _getAccounts();
+  const a = acc.find(x=>x.id===userId);
+  if(!a) return;
+  if(!Array.isArray(a.perms)) a.perms=[];
+  if(checked){ if(!a.perms.includes(perm)) a.perms.push(perm); }
+  else { a.perms = a.perms.filter(p=>p!==perm); }
+  _saveAccounts(acc);
+  // update session if this is current user
+  if(_currentAdmin && _currentAdmin.id===userId){
+    _currentAdmin.perms = a.perms;
+    sessionStorage.setItem('eval_session', JSON.stringify(_currentAdmin));
+    _updateAuthBar();
+  }
+}
+
 function renderUsers(){
   const accounts = _getAccounts();
   const pending = accounts.filter(a=>a.status==='pending').length;
@@ -2703,6 +2739,7 @@ function renderUsers(){
         <th style="padding:9px 12px;text-align:left">이름</th>
         <th style="padding:9px 12px;text-align:left">이메일</th>
         <th style="padding:9px 12px;text-align:center">권한</th>
+        <th style="padding:9px 12px;text-align:center">메뉴권한</th>
         <th style="padding:9px 12px;text-align:center">상태</th>
         <th style="padding:9px 12px;text-align:center">가입일</th>
         <th style="padding:9px 12px;text-align:center">관리</th>
@@ -2719,6 +2756,12 @@ function renderUsers(){
                   <option value="admin" ${a.role==='admin'?'selected':''}>관리자</option>
                 </select>`
               : `<span style="background:#EBF0F8;color:#3B5679;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">${a.role==='admin'?'관리자':'일반'}</span>`
+            }
+          </td>
+          <td style="padding:8px 12px;text-align:center">
+            ${_currentAdmin&&_currentAdmin.id==='admin-1'&&a.id!=='admin-1'
+              ? `<label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:12px"><input type="checkbox" ${Array.isArray(a.perms)&&a.perms.includes('personnel')?'checked':''} onchange="togglePerm('${a.id}','personnel',this.checked)"> 인원관리</label>`
+              : (Array.isArray(a.perms)&&a.perms.includes('personnel'))?'<span style="font-size:11px;color:#3B5679;font-weight:700">✔ 인원관리</span>':'-'
             }
           </td>
           <td style="padding:8px 12px;text-align:center;font-weight:700;color:${statusColor[a.status]||'#888'}">${statusLbl[a.status]||a.status}</td>
