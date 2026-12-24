@@ -1116,7 +1116,8 @@ async function _sbSyncAccounts(accounts){
     await _sb.from('skill_eval_accounts').upsert(accounts.map(a=>({
       id: a.id, name: a.name, team: a.team||null, email: a.email,
       pw_hash: a.pwHash, role: a.role||'user',
-      status: a.status||'pending', created_at: a.createdAt||new Date().toISOString()
+      status: a.status||'pending', created_at: a.createdAt||new Date().toISOString(),
+      photo: a.photo||null
     })));
   }catch(e){ console.warn('SB accounts sync:', e.message); }
 }
@@ -1143,8 +1144,10 @@ async function loadFromSupabase(){
     if(!ae && accs && accs.length){
       localStorage.setItem('eval_accounts', JSON.stringify(accs.map(a=>({
         id:a.id, name:a.name, team:a.team, email:a.email,
-        pwHash:a.pw_hash, role:a.role, status:a.status, createdAt:a.created_at
-      }))));
+        pwHash:a.pw_hash, role:a.role, status:a.status, createdAt:a.created_at,
+        photo:a.photo||null
+      })));
+      accs.forEach(a=>{ if(a.photo) localStorage.setItem('member_photo_'+a.id, a.photo); });
     }
   }catch(e){ console.warn('Supabase load failed:', e.message); }
 }
@@ -2082,7 +2085,7 @@ async function openCertificates(wid){
         document.body.removeChild(inp);
         const file=ev.target.files[0]; if(!file) return;
         const dataUrl=await _compressCertPhoto(file);
-        localStorage.setItem('member_photo_'+certInfo.memberId, dataUrl);
+        savePhotoToAccount(certInfo.memberId, dataUrl);
         const img=new Image();
         img.onload=()=>{
           _certRenderData.forEach((opts,idx)=>{
@@ -2193,7 +2196,7 @@ document.addEventListener('paste', function(e){
     const opts = _certRenderData[0];
     if(!opts || !opts.certInfo || !opts.certInfo.memberId) return;
     _compressCertPhoto(file).then(dataUrl=>{
-      localStorage.setItem('member_photo_'+opts.certInfo.memberId, dataUrl);
+      savePhotoToAccount(opts.certInfo.memberId, dataUrl);
       const img=new Image();
       img.onload=()=>{
         const container=document.getElementById('certCanvasContainer');
@@ -2226,6 +2229,13 @@ function _getAccounts(){ return JSON.parse(localStorage.getItem('eval_accounts')
 function _saveAccounts(arr){
   localStorage.setItem('eval_accounts', JSON.stringify(arr));
   _sbSyncAccounts(arr);
+}
+
+function savePhotoToAccount(memberId, dataUrl){
+  localStorage.setItem('member_photo_'+memberId, dataUrl);
+  const acc = _getAccounts();
+  const a = acc.find(x=>x.id===memberId);
+  if(a){ a.photo=dataUrl; _saveAccounts(acc); }
 }
 function _fillRemembered(){
   const remEmail = localStorage.getItem('eval_remember_email');
