@@ -2191,7 +2191,7 @@ async function _migratePhotosToSupabase(){
   if(changed) _saveAccounts(acc);
 }
 
-loadFromSupabase().then(()=>{ seedSampleData(); renderEvalList(); _migratePhotosToSupabase(); });
+loadFromSupabase().then(()=>{ seedSampleData(); renderEvalList(); _migratePhotosToSupabase(); renderUsers(); });
 window.addEventListener('load', authInit);
 
 // 부모 프레임에서 paste 감지
@@ -2262,7 +2262,7 @@ function _fillRemembered(){
 }
 
 async function authInit(){
-  // 기본 관리자 계정 초기화 (최초 1회)
+  // 기본 관리자 계정 초기화 (최초 1회 - Supabase 로드 후에도 계정이 없을 때만)
   if(_getAccounts().length === 0){
     const pwHash = await _hashPw('jxy0830!');
     _saveAccounts([{id:'admin-1', name:'시스템관리자', email:'kulhyang0117@gmail.com', pwHash, role:'admin', status:'approved', createdAt:new Date().toISOString()}]);
