@@ -2397,22 +2397,31 @@ function _updateAuthBar(){
   }
   const perms = Array.isArray(_currentAdmin.perms) ? _currentAdmin.perms : [];
   const hasPersonnel = isSysAdmin || perms.includes('personnel');
-  const hasOrgchart  = isSysAdmin || perms.includes('orgchart') || perms.includes('personnel');
-  if(hasOrgchart){
+  const hasOrgchart  = isSysAdmin || perms.includes('orgchart');
+  const hasAny = hasPersonnel || hasOrgchart;
+  if(hasAny){
     document.getElementById('nav-personnel').style.display = '';
     document.getElementById('mnav-personnel').style.display = '';
+  } else {
+    document.getElementById('nav-personnel').style.display = 'none';
+    document.getElementById('mnav-personnel').style.display = 'none';
   }
-  // 조직도 전용 권한자는 조직도 탭만 보이도록
+  // 인원관리 권한: psub-0~4 표시
   ['psub-0','psub-1','psub-2','psub-3','psub-4'].forEach(id=>{
     const el=document.getElementById(id);
     if(el) el.style.display = hasPersonnel ? '' : 'none';
   });
+  // 조직도 권한: psub-5 표시
   const oc=document.getElementById('psub-5');
   if(oc) oc.style.display = hasOrgchart ? '' : 'none';
   // 조직도만 있는 경우 클릭 시 조직도 탭으로 직행
-  if(hasOrgchart && !hasPersonnel){
-    const btn=document.getElementById('nav-personnel');
-    if(btn) btn.onclick = function(){ showTab('personnel'); personnelTab(5); };
+  const navBtn=document.getElementById('nav-personnel');
+  if(navBtn){
+    if(hasOrgchart && !hasPersonnel){
+      navBtn.onclick = function(){ showTab('personnel'); personnelTab(5); };
+    } else {
+      navBtn.onclick = function(){ showTab('personnel'); };
+    }
   }
   _updateUsersBadge();
 }
@@ -2773,8 +2782,8 @@ function renderUsers(){
           </td>
           <td style="padding:8px 12px;text-align:center;min-width:100px">
             ${_currentAdmin&&_currentAdmin.id==='admin-1'&&a.id!=='admin-1' ? `
-              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:12px;margin-bottom:3px"><input type="checkbox" ${Array.isArray(a.perms)&&a.perms.includes('personnel')?'checked':''} onchange="togglePerm('${a.id}','personnel',this.checked)"> 인원관리(전체)</label>
-              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:12px"><input type="checkbox" ${Array.isArray(a.perms)&&a.perms.includes('orgchart')?'checked':''} onchange="togglePerm('${a.id}','orgchart',this.checked)"> 조직도만</label>
+              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:12px;margin-bottom:3px"><input type="checkbox" ${Array.isArray(a.perms)&&a.perms.includes('personnel')?'checked':''} onchange="togglePerm('${a.id}','personnel',this.checked)"> 인원관리</label>
+              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:12px"><input type="checkbox" ${Array.isArray(a.perms)&&a.perms.includes('orgchart')?'checked':''} onchange="togglePerm('${a.id}','orgchart',this.checked)"> 조직도</label>
             ` : (() => {
               const p = Array.isArray(a.perms)?a.perms:[];
               const tags = [];
