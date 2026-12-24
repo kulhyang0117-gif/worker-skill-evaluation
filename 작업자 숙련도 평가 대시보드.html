@@ -2061,7 +2061,24 @@ async function openCertificates(wid){
 
   // 사진 로드
   async function loadPhoto(){
-    const url=certInfo.memberId ? localStorage.getItem('member_photo_'+certInfo.memberId) : null;
+    if(!certInfo.memberId) return null;
+    // 1. localStorage 확인
+    let url = localStorage.getItem('member_photo_'+certInfo.memberId);
+    // 2. account 객체 확인
+    if(!url){
+      const acc = _getAccounts().find(a=>a.id===certInfo.memberId);
+      if(acc && acc.photo) url = acc.photo;
+    }
+    // 3. Supabase 직접 조회
+    if(!url && _sb){
+      try{
+        const {data} = await _sb.from('skill_eval_accounts').select('photo').eq('id', certInfo.memberId).single();
+        if(data && data.photo){
+          url = data.photo;
+          localStorage.setItem('member_photo_'+certInfo.memberId, url);
+        }
+      }catch(e){}
+    }
     if(!url) return null;
     return new Promise(resolve=>{
       const img=new Image();
