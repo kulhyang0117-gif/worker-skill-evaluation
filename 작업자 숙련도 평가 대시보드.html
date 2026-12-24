@@ -1146,7 +1146,7 @@ async function loadFromSupabase(){
         id:a.id, name:a.name, team:a.team, email:a.email,
         pwHash:a.pw_hash, role:a.role, status:a.status, createdAt:a.created_at,
         photo:a.photo||null
-      })));
+      }))));
       accs.forEach(a=>{ if(a.photo) localStorage.setItem('member_photo_'+a.id, a.photo); });
     }
   }catch(e){ console.warn('Supabase load failed:', e.message); }
