@@ -2177,7 +2177,21 @@ img{width:190mm;height:auto;display:block}
 
 // ═══════════════════════════ INIT ═══════════════════════════
 
-loadFromSupabase().then(()=>{ seedSampleData(); renderEvalList(); });
+
+// 기존 localStorage 사진을 Supabase로 1회 마이그레이션
+async function _migratePhotosToSupabase(){
+  const acc = _getAccounts();
+  let changed = false;
+  for(const a of acc){
+    if(!a.photo){
+      const photo = localStorage.getItem('member_photo_'+a.id);
+      if(photo){ a.photo = photo; changed = true; }
+    }
+  }
+  if(changed) _saveAccounts(acc);
+}
+
+loadFromSupabase().then(()=>{ seedSampleData(); renderEvalList(); _migratePhotosToSupabase(); });
 window.addEventListener('load', authInit);
 
 // 부모 프레임에서 paste 감지
@@ -2379,7 +2393,8 @@ function _updateAuthBar(){
     document.getElementById('nav-users').style.display = '';
     document.getElementById('mnav-users').style.display = '';
   }
-  if(isSysAdmin || (isAdmin && isAssemblyTeam)){
+  const isApproved = _currentAdmin.status === 'approved';
+  if(isApproved){
     document.getElementById('nav-personnel').style.display = '';
     document.getElementById('mnav-personnel').style.display = '';
   }
