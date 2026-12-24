@@ -2410,7 +2410,7 @@ function _updateAuthBar(){
   const isAdmin = _currentAdmin.role === 'admin';
   const isSysAdmin = _currentAdmin.id === 'admin-1';
   const isAssemblyTeam = (_currentAdmin.team||'').includes('조립');
-  if(isAdmin){
+  if(isSysAdmin){
     document.getElementById('nav-users').style.display = '';
     document.getElementById('mnav-users').style.display = '';
   }
